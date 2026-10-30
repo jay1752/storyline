@@ -77,7 +77,7 @@ def _fetch_runs(conn, q: Optional[str] = None, cap: int = 25):
     return conn.execute("SELECT * FROM ingestion_runs ORDER BY id DESC LIMIT ?", (cap,)).fetchall()
 
 
-TABS = [("ingestion", "Data ingestion"), ("users", "Users"), ("rules", "Platform rules")]
+TABS = [("ingestion", "Data ingestion"), ("users", "Users"), ("rules", "Platform rules"), ("agents", "Trading agents")]
 
 
 @router.get("/admin", response_class=HTMLResponse)

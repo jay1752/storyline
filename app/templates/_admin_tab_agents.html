@@ -1,0 +1,108 @@
+{% if not connected %}
+<section class="section ag-setup">
+  <div class="section-head"><div><h2 class="section-title">Connect TradingAgents <span class="badge accent">not connected</span></h2>
+    <span class="section-note">runs as its own service, not inside this app</span></div></div>
+  <p class="prose">TradingAgents is a team of AI analysts that debates a stock and ends with a rating. It needs 300–450 MB while a run is going, more than this app's container can spare, so it runs as its own service and this tab talks to it.</p>
+  <ol class="ag-steps">
+    <li>Start the TradingAgents web service on a machine with at least 1 GB of free memory: <code>python -m webui.server</code>, with <code>WEBUI_TOKEN</code> set to a long random string.</li>
+    <li>Give this app its address and the same token: <code>TRADINGAGENTS_URL</code> and <code>TRADINGAGENTS_TOKEN</code>.</li>
+    <li>To let the analysts read Tenetfolio's own fundamentals, set <code>AGENTS_DATA_TOKEN</code> here and the same value as <code>TENETFOLIO_TOKEN</code> (with <code>TENETFOLIO_URL</code>) on the TradingAgents side.</li>
+  </ol>
+</section>
+{% else %}
+
+<section class="section">
+  <div class="section-head">
+    <div><h2 class="section-title">New analysis <span class="badge accent">admin</span></h2>
+      <span class="section-note">one analysis at a time · uses the AI provider's key on the TradingAgents side · usually 1–10 minutes</span></div>
+    <span class="badge neutral" id="ag-data-badge" hidden></span>
+  </div>
+
+  <form id="ag-form" class="ag-form" autocomplete="off">
+    <label class="ag-field ag-ticker">
+      <span class="ag-label">Ticker</span>
+      <input class="form-input" id="ag-ticker" name="ticker" required maxlength="24" placeholder="RELIANCE.NS, AAPL, 7203.T" spellcheck="false">
+      <ul class="ag-suggest" id="ag-suggest" role="listbox" hidden></ul>
+      <span class="ag-hint">Indian NSE stocks end in <code>.NS</code>. Type a name to search the stocks Tenetfolio holds.</span>
+    </label>
+    <label class="ag-field">
+      <span class="ag-label">Analysis date</span>
+      <input class="form-input" type="date" id="ag-date" name="date" required>
+      <span class="ag-hint">A past date uses only what was known then (prices, and Tenetfolio results public by that day).</span>
+    </label>
+    <label class="ag-field">
+      <span class="ag-label">Depth</span>
+      <select class="form-input" id="ag-depth" name="depth">
+        <option value="1">Shallow · 1 debate round</option>
+        <option value="3">Medium · 3 rounds</option>
+        <option value="5">Deep · 5 rounds</option>
+      </select>
+      <span class="ag-hint">More rounds means more model calls and cost.</span>
+    </label>
+    <label class="ag-field">
+      <span class="ag-label">Report language</span>
+      <select class="form-input" id="ag-language" name="language"></select>
+    </label>
+
+    <fieldset class="ag-field ag-wide">
+      <legend class="ag-label">Analysts</legend>
+      <div class="ag-checks" id="ag-analysts"></div>
+      <span class="ag-hint">Each analyst adds its own tool calls. Fundamentals is the one that reads Tenetfolio's data for Indian stocks.</span>
+    </fieldset>
+
+    <label class="ag-field">
+      <span class="ag-label">AI provider</span>
+      <select class="form-input" id="ag-provider" name="provider"></select>
+    </label>
+    <label class="ag-field">
+      <span class="ag-label">Quick model <span class="ag-sub">analysts, debaters</span></span>
+      <select class="form-input" id="ag-quick" name="quick_model"></select>
+      <input class="form-input ag-custom" id="ag-quick-custom" placeholder="model id" hidden maxlength="96">
+    </label>
+    <label class="ag-field">
+      <span class="ag-label">Deep model <span class="ag-sub">managers, final decision</span></span>
+      <select class="form-input" id="ag-deep" name="deep_model"></select>
+      <input class="form-input ag-custom" id="ag-deep-custom" placeholder="model id" hidden maxlength="96">
+    </label>
+
+    <div class="ag-field ag-wide">
+      <span class="ag-label">Portfolio <span class="ag-sub">optional · lets the final decision size a position</span></span>
+      <textarea class="form-input ag-json" id="ag-portfolio" rows="3" spellcheck="false" placeholder='{"cash": 500000, "currency": "INR", "positions": [{"ticker": "RELIANCE.NS", "quantity": 20, "average_price": 1180}]}'></textarea>
+      <div class="inline-controls">
+        <button type="button" class="btn btn-sm" id="ag-holdings">Use my Tenetfolio holdings</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="ag-portfolio-clear">Clear</button>
+        <span class="rule-msg" id="ag-portfolio-msg" role="status"></span>
+      </div>
+    </div>
+
+    <div class="ag-actions ag-wide">
+      <button class="btn btn-primary" type="submit" id="ag-run">Run analysis</button>
+      <span class="rule-msg" id="ag-msg" role="status"></span>
+    </div>
+  </form>
+</section>
+
+<section class="section" id="ag-live" hidden>
+  <div class="section-head">
+    <div><h2 class="section-title" id="ag-run-title">Run</h2><span class="section-note" id="ag-run-note"></span></div>
+    <span class="badge neutral" id="ag-run-badge"></span>
+  </div>
+  <ol class="ag-stepper" id="ag-stepper" aria-label="Progress"></ol>
+  <div class="ag-error" id="ag-error" role="alert" hidden></div>
+  <nav class="admin-tabs ag-tabs" role="tablist" id="ag-tabs" aria-label="Report sections"></nav>
+  <div class="ag-pane" id="ag-pane" role="tabpanel"></div>
+</section>
+
+<section class="section">
+  <div class="section-head"><div><h2 class="section-title">Past analyses</h2><span class="section-note">kept on the TradingAgents service</span></div>
+    <button type="button" class="btn btn-sm" id="ag-refresh">Refresh</button></div>
+  <div class="table-wrap">
+    <table class="data" id="ag-history">
+      <thead><tr><th>Ticker</th><th>Date</th><th>Rating</th><th>Status</th><th>Provider</th><th>Depth</th><th>Took</th></tr></thead>
+      <tbody><tr><td colspan="7" class="stub">Loading…</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<script src="/static/js/admin-agents.js?v={{ asset_version('js/admin-agents.js') }}"></script>
+{% endif %}
