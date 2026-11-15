@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% from "_futures_macros.html" import dt, pips, disclaimer %}
+{% block title %}{{ v.symbol }} · {{ v.day|flabel }} · Futures tracker · Tenetfolio{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/css/futures.css?v={{ asset_version('css/futures.css') }}">
+{% set c = v.cash %}{% set a = v.agg %}{% set m = v.market %}
+<div class="fut" id="fut-root">
+
+<header class="page-head">
+  <div class="page-head-main">
+    <span class="eyebrow">System · platform admin · <a href="/admin?tab=futures">Futures tracker</a> · <a href="/admin/futures/{{ v.symbol }}">{{ v.symbol }}</a> · one day</span>
+    <h1 class="page-title">{{ v.label }}</h1>
+    <p class="page-sub">{{ v.symbol }}{% if name %} · {{ name }}{% endif %} · every field the agents saw this session · lot {{ v.lot }}{% if v.in_window %} · inside the {{ 'window the agents read' }}{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    {% if v.prev %}<a class="btn" href="/admin/futures/{{ v.symbol }}/{{ v.prev }}">← {{ v.prev|fshort }}</a>{% endif %}
+    {% if v.next %}<a class="btn" href="/admin/futures/{{ v.symbol }}/{{ v.next }}">{{ v.next|fshort }} →</a>{% endif %}
+    <a class="btn btn-primary" href="/admin/futures/{{ v.symbol }}">Back to {{ v.symbol }}</a>
+  </div>
+</header>
+
+<nav class="fut-dayrow" aria-label="Sessions around this day">
+  {% for x in v.around %}
+  <a href="/admin/futures/{{ v.symbol }}/{{ x.date }}" class="{{ 'on' if x.selected }}">
+    <b>{{ x.label }}</b><span class="{{ x.chg|ftone }}">{{ x.chg|fsg(2) }}%</span>{{ dt(x.cls) }}
+  </a>
+  {% endfor %}
+</nav>
+
+<div class="fut-kpis">
+  <div class="kpi fut-tile"><span class="kpi-label">Close</span><b class="kpi-value">{{ c.close|fnum }}</b><span class="fut-ks {{ c.chg|ftone }}">{{ c.chg|fsg(2) }}% on {{ c.prev_close|fnum }}</span>
+    <span class="fut-kd">{% if c.close_in_range is not none %}{{ 'Closed at the day\'s high' if c.close_in_range >= 99.5 else 'Closed at the day\'s low' if c.close_in_range <= 0.5 else 'Closed ' ~ ('%.0f'|format(c.close_in_range)) ~ '% of the way up the range' }}{% endif %}{% if c.close_vs_vwap is not none %}, {{ c.close_vs_vwap|fsg(2) }}% {{ 'above' if c.close_vs_vwap >= 0 else 'below' }} the VWAP of {{ c.vwap|fnum }}{% endif %}.</span></div>
+  <div class="kpi fut-tile"><span class="kpi-label">Volume</span><b class="kpi-value">{{ (c.volume / 100000)|fnum(1) }} lakh</b><span class="fut-ks">{% if c.vol_x50 is not none %}{{ c.vol_x50|fnum(2) }}× the 50-day average{% endif %}</span>
+    <span class="fut-kd">{% if c.vol_x_base is not none %}{{ c.vol_x_base|fnum(2) }}× the baseline average.{% endif %}</span></div>
+  <div class="kpi fut-tile"><span class="kpi-label">Delivered</span><b class="kpi-value">{{ (c.delivered / 100000)|fnum(1) }} lakh</b><span class="fut-ks">{{ c.delivery_pct|fnum(2) }}% of the volume</span>
+    <span class="fut-kd">{% if c.deliv_x_base is not none %}{{ c.deliv_x_base|fnum(2) }}× normal ({{ ((c.base_dq or 0) / 100000)|fnum(1) }} lakh).{% endif %}</span></div>
+  <div class="kpi fut-tile"><span class="kpi-label">Futures day type</span><b class="kpi-value">{{ a.cls or '—' }}</b><span class="fut-ks">{{ a.cls_name or 'no type' }}</span>
+    <span class="fut-kd">All-month open interest {{ a.oi_all|fnum(0) }} lots; fresh {{ a.d_oi|fsg(0) }} lots{% if a.oi_chg_pct is not none %} ({{ a.oi_chg_pct|fsg(1) }}%){% endif %}.</span></div>
+</div>
+
+<section class="card fut-card">
+  <div class="fut-chead"><h2 class="section-title">Read of the day</h2><span class="section-note">written from the fields below</span></div>
+  <div class="fut-cbody"><p class="fut-p">
+    {{ v.symbol }} closed at {{ c.close|fnum }} ({{ c.chg|fsg(2) }}%){% if c.close_in_range is not none and c.close_in_range >= 99.5 %}, at the day's high{% endif %}.
+    {% if c.range_pct is not none and c.base_range %}The day's range was {{ c.range_pct|fnum(2) }}% of the previous close, against {{ c.base_range|fnum(2) }}% on average in the baseline.{% endif %}
+    {% if c.vol_x50 is not none %}Volume was {{ c.vol_x50|fnum(2) }}× its 50-day average and delivered shares {{ c.deliv_x_base|fnum(2) if c.deliv_x_base is not none else '—' }}× normal, delivery {{ c.delivery_pct|fnum(1) }}%.{% endif %}
+    {% if a.cls %}In futures, all-month open interest {{ 'rose' if a.d_oi > 0 else 'fell' }} {{ a.d_oi|abs|fnum(0) }} lots on a {{ 'rising' if c.chg > 0 else 'falling' }} price: {{ a.cls_name }} ({{ a.cls }}).{% endif %}
+    {% if v.vs_nifty is not none %}Against Nifty ({{ m.nifty_chg|fsg(2) }}%) it was {{ v.vs_nifty|abs|fnum(2) }} points {{ 'ahead' if v.vs_nifty >= 0 else 'behind' }}{% if v.vs_sector is not none %} and against its sector index {{ v.vs_sector|abs|fnum(2) }} points {{ 'ahead' if v.vs_sector >= 0 else 'behind' }}{% endif %}.{% endif %}
+    {% if m.fii is not none %}FIIs {{ 'bought' if m.fii >= 0 else 'sold' }} ₹{{ m.fii|abs|fnum(0) }} cr of cash shares that day.{% endif %}
+  </p></div>
+</section>
+
+<div class="fut-grid2">
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">Cash market</h2><span class="section-note">NSE bhavcopy · table A1</span></div>
+    <div class="fut-cbody">
+      <div class="fut-kr"><span>Previous close</span><span class="v">{{ c.prev_close|fnum }}</span><span class="c">The session before.</span></div>
+      <div class="fut-kr"><span>Open</span><span class="v">{{ c.open|fnum }}</span><span class="c">Gap {{ c.gap|fsg(2) }}% against the previous close.</span></div>
+      <div class="fut-kr"><span>High · Low</span><span class="v">{{ c.high|fnum }} · {{ c.low|fnum }}</span><span class="c">Range {{ c.range_pct|fnum(2) }}% of the previous close{% if c.base_range %}; the baseline averaged {{ c.base_range|fnum(2) }}%{% endif %}.</span></div>
+      <div class="fut-kr"><span>Close</span><span class="v">{{ c.close|fnum }}</span><span class="c">{{ c.chg|fsg(2) }}%{% if c.close_in_range is not none %}. {{ '%.0f'|format(c.close_in_range) }}% of the way up the day's range{% endif %}. NSE sets the close in its closing session.</span></div>
+      <div class="fut-kr"><span>VWAP</span><span class="v">{{ c.vwap|fnum }}</span><span class="c">The close was {{ c.close_vs_vwap|fsg(2) }}% {{ 'above' if (c.close_vs_vwap or 0) >= 0 else 'below' }} it.</span></div>
+      <div class="fut-kr"><span>Volume</span><span class="v">{{ (c.volume / 100000)|fnum(1) }} lakh</span><span class="c">{% if c.vol_x50 is not none %}{{ c.vol_x50|fnum(2) }}× the 50-day average ({{ (c.vol50 / 100000)|fnum(1) }} lakh); {% endif %}{{ c.vol_x_base|fnum(2) }}× the baseline average ({{ ((c.base_vol or 0) / 100000)|fnum(1) }} lakh).</span></div>
+      <div class="fut-kr"><span>Delivered</span><span class="v">{{ (c.delivered / 100000)|fnum(1) }} lakh</span><span class="c">{{ c.deliv_x_base|fnum(2) }}× normal ({{ ((c.base_dq or 0) / 100000)|fnum(1) }} lakh, the baseline average){% if c.deliv_x_med is not none %}; {{ c.deliv_x_med|fnum(2) }}× the median day of its year ({{ (c.med250_day / 100000)|fnum(1) }} lakh){% endif %}.</span></div>
+      <div class="fut-kr"><span>Delivery %</span><span class="v">{{ c.delivery_pct|fnum(2) }}%</span><span class="c">Normal {{ c.base_dp|fnum(1) }}%; the baseline ranged {{ c.base_dp_min|fnum(1) }}% to {{ c.base_dp_max|fnum(1) }}%.</span></div>
+      <div class="fut-kr"><span>Day direction</span><span class="v">{{ 'Up' if v.counts.up else 'Down' }}</span><span class="c">Its delivered shares count on the {{ 'up' if v.counts.up else 'down' }}-day side of check 4.</span></div>
+    </div>
+  </section>
+
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">Futures by contract</h2><span class="section-note">NSE F&amp;O bhavcopy · tables A2 to A4 · lots of {{ v.lot }}</span></div>
+    <div class="fut-cbody">
+      <div class="table-wrap fut-inner"><table class="data fut-table">
+        <thead><tr><th>Contract</th><th class="r">Open</th><th class="r">High</th><th class="r">Low</th><th class="r">Close</th><th class="r">Basis</th><th class="r">OI</th><th class="r">OI chg</th><th class="r">Volume</th></tr></thead>
+        <tbody>
+        {% for x in v.contracts %}<tr><td class="b">{{ x.label }} <span class="fut-mut">{{ x.exp|fshort }}</span></td><td class="r">{{ x.open|fnum }}</td><td class="r">{{ x.high|fnum }}</td><td class="r">{{ x.low|fnum }}</td><td class="r">{{ x.close|fnum }}</td><td class="r">{{ x.basis|fsg(2) }}%</td><td class="r">{{ x.oi|fnum(0) }}</td><td class="r">{{ x.doi|fsg(0) }}</td><td class="r">{{ x.vol|fnum(0) }}</td></tr>{% endfor %}
+        <tr class="fut-sum"><td class="b">All months</td><td colspan="5"></td><td class="r b">{{ a.oi_all|fnum(0) }}</td><td class="r">{{ a.d_oi|fsg(0) }}</td><td class="r">{{ a.fvol|fnum(0) }}</td></tr>
+        </tbody>
+      </table></div>
+      <ul class="fut-bul">
+        <li><b>Day type:</b> {{ dt(a.cls) }} {{ a.cls_name or 'not classified' }}. Fresh open interest counts only contracts still open that day; expired ones are left out.</li>
+        {% if a.nxt_share is not none %}<li><b>Next month:</b> {{ a.nxt_share|fnum(1) }}% of all-month open interest sits in the second-nearest contract.</li>{% endif %}
+        <li><b>Basis</b> is the contract's close against the stock's close, as % of spot. NSE sets the spot close in its closing session, while a future's close is the volume-weighted average of its last 30 minutes, so a fast day can show a small artificial premium or discount.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<div class="fut-grid2">
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">What this day counted toward</h2><span class="section-note">the six checks{% if v.score is not none %} · score {{ '%+d'|format(v.score) if v.score else '0' }} over the window{% endif %}</span></div>
+    <div class="fut-cbody">
+      <ul class="fut-bul">
+        <li><b>Up or down:</b> {{ 'an up' if v.counts.up else 'a down' }} day, so its delivered shares go on the {{ 'up' if v.counts.up else 'down' }}-day side of <b>check 4</b>{% if not v.in_window %} (this day is before the window, so it only shapes the baseline){% endif %}.</li>
+        <li><b>Heavy delivery:</b> {{ 'yes' if v.counts.heavy else 'no' }}: delivered shares {{ c.deliv_x_base|fnum(2) }}× the baseline average{% if c.deliv_x_med is not none %} and {{ c.deliv_x_med|fnum(2) }}× the median day of its year{% endif %} ({{ '1.5× or more of both is heavy' if c.deliv_x_med is not none else '1.5× or more is heavy' }}).</li>
+        <li><b>Delivery-backed buildup (check 5):</b> {% if v.counts.backed_long %}a backed long day: fresh open interest on a rising price with heavy delivery.{% elif v.counts.backed_short %}a backed short day: fresh open interest on a falling price with heavy delivery.{% else %}not a backed day{% if a.cls %} (it was {{ a.cls }}{{ ' without heavy delivery' if not v.counts.heavy }}){% endif %}.{% endif %}</li>
+        <li><b>Futures flow (check 1):</b> {{ a.d_oi|fsg(0) }} lots {% if a.cls in ('LB', 'SC') %}counts as bullish flow{% elif a.cls in ('SB', 'LU') %}counts as bearish flow{% else %}is not classified{% endif %}.</li>
+      </ul>
+      {% if v.parts %}<p class="fut-p">Window score {{ pips(v.parts.values()|list) }} futures flow, delivery, vs Nifty, up/down delivery, backed buildup, named deals.</p>{% endif %}
+    </div>
+  </section>
+
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">The market that day</h2><span class="section-note">index files · cash flows · participants · all F&amp;O stocks</span></div>
+    <div class="fut-cbody">
+      <div class="fut-kr"><span>Nifty 50</span><span class="v">{{ m.nifty|fnum }}</span><span class="c {{ m.nifty_chg|ftone }}">{{ m.nifty_chg|fsg(2) }}%</span></div>
+      {% if m.sector_name %}<div class="fut-kr"><span>{{ m.sector_name }}</span><span class="v">{{ m.sector|fnum }}</span><span class="c {{ m.sector_chg|ftone }}">{{ m.sector_chg|fsg(2) }}%</span></div>{% endif %}
+      <div class="fut-kr"><span>India VIX</span><span class="v">{{ m.vix|fnum }}</span><span class="c">{{ m.vix_chg|fsg(1) }}% on the day.</span></div>
+      <div class="fut-kr"><span>FII cash</span><span class="v {{ m.fii|ftone }}">{{ (m.fii|fsg(0) ~ ' cr') if m.fii is not none else '—' }}</span><span class="c">{{ 'TapeTide\'s compilation of exchange data.' if m.fii is not none else 'Not stored for this day.' }}</span></div>
+      <div class="fut-kr"><span>DII cash</span><span class="v {{ m.dii|ftone }}">{{ (m.dii|fsg(0) ~ ' cr') if m.dii is not none else '—' }}</span><span class="c"></span></div>
+      <div class="fut-kr"><span>FII stock futures</span><span class="v">{{ ((m.fii_stk / 100000)|fsg(2) ~ ' lakh') if m.fii_stk is not none else '—' }}</span><span class="c">Net contracts, NSE participant-wise open interest.</span></div>
+      <div class="fut-kr"><span>FII index futures</span><span class="v">{{ ((m.fii_idx / 100000)|fsg(2) ~ ' lakh') if m.fii_idx is not none else '—' }}</span><span class="c">Long/short ratio {{ m.fii_ls|fnum(2) }} (mostly structural hedging).</span></div>
+      <div class="fut-kr"><span>F&amp;O breadth</span><span class="v">LB {{ m.br.LB if m.br.LB is not none else '—' }} · SC {{ m.br.SC if m.br.SC is not none else '—' }}</span><span class="c">SB {{ m.br.SB if m.br.SB is not none else '—' }} · LU {{ m.br.LU if m.br.LU is not none else '—' }} of {{ m.n_fno or '—' }} stocks.</span></div>
+    </div>
+  </section>
+</div>
+
+<div class="fut-grid2">
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">Filings and events that day</h2><span class="section-note">NSE announcements and corporate actions</span></div>
+    <div class="fut-cbody">
+      {% for e in v.events %}
+        <div class="fut-ev"><b>{{ e.time or '—' }}</b><span class="fut-evk">{{ e.kind|title }}</span><span>{{ e.title }}{% if e.text %}. <span class="fut-mut">{{ e.text[:300] }}</span>{% endif %}{% if e.url %} <a href="{{ e.url }}" target="_blank" rel="noopener">filing</a>{% endif %}</span></div>
+      {% else %}<p class="stub">No filings or actions stored for {{ v.symbol }} on this day.</p>{% endfor %}
+      {% for d in v.deals %}<div class="fut-ev"><b>Deal</b><span class="fut-evk">{{ d.kind|title }}</span><span>{{ d.client }} ({{ d.who }}) {{ d.side|lower }} {{ '{:,}'.format(d.qty) }} at {{ d.price|fnum }}{{ ' · round trip' if d.round_trip }}</span></div>{% endfor %}
+    </div>
+  </section>
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">Position limit and ban</h2><span class="section-note">as at this close</span></div>
+    <div class="fut-cbody">
+      <div class="fut-kr"><span>Position-limit (MWPL) use</span><span class="v">{{ (v.mwpl.pct|fnum(1) ~ '%') if v.mwpl.pct is not none else '—' }}</span>
+        <span class="c">{% if v.mwpl.pct is not none %}Future-equivalent OI {{ '{:,.0f}'.format(v.mwpl.fut_equiv_oi) }} of {{ '{:,}'.format(v.mwpl.mwpl) }} shares. Entry needs under 85%; ban risk near 90%.{% else %}No position-limit file is stored for this day.{% endif %}</span></div>
+      <div class="fut-kr"><span>F&amp;O ban</span><span class="v">{{ 'IN the ban' if v.ban.banned else ('Not in the ban' if v.ban.known else '—') }}</span>
+        <span class="c">{% if v.ban.known %}NSE's list for this day: {{ v.ban.list|join(', ') or 'no stocks' }}.{% else %}No ban file stored for this day.{% endif %}</span></div>
+    </div>
+  </section>
+</div>
+
+<section class="card fut-card">
+  <div class="fut-chead"><h2 class="section-title">What the market analyst read for this day</h2><span class="section-note">the same rows as the agents' NSE supplement, from the stored data</span></div>
+  <div class="fut-cbody">
+    <pre class="fut-pre">{{ v.supplement }}</pre>
+    <p class="fut-fn">The agents also read the same rows for the sessions before it, the baseline's averages, a live snapshot when the market is open, the position-limit lines, the filings list and the market backdrop. The Data tab shows all of them.</p>
+  </div>
+</section>
+
+<section class="card fut-card">
+  <div class="fut-chead"><h2 class="section-title">The sessions either side</h2><span class="section-note">to read this day in context</span></div>
+  <div class="table-wrap fut-inner">
+    <table class="data fut-table">
+      <thead><tr><th>Date</th><th class="r">Close</th><th class="r">Chg</th><th class="r">Volume × 50d</th><th class="r">Delivery %</th><th class="r">Fresh ΔOI</th><th class="r">Near basis</th><th>Day type</th></tr></thead>
+      <tbody>
+      {% for x in v.around %}
+        <tr class="{{ 'fut-sel' if x.selected }}"><td><a class="fut-dl" href="/admin/futures/{{ v.symbol }}/{{ x.date }}">{{ x.label }}</a></td><td class="r">{{ x.close|fnum }}</td><td class="r {{ x.chg|ftone }}">{{ x.chg|fsg(2) }}%</td><td class="r">{{ x.vol_x50|fnum(2) }}{{ '×' if x.vol_x50 is not none }}</td><td class="r">{{ x.dp|fnum(1) }}%</td><td class="r">{{ x.doi|fsg(0) }}</td><td class="r">{{ x.basis|fsg(2) }}%</td><td>{{ dt(x.cls) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card fut-card">
+  <div class="fut-chead"><h2 class="section-title">Where this day's data came from</h2><span class="section-note">files pulled for {{ v.day|fshort }} · one stored row for this stock and day</span></div>
+  <div class="fut-cbody">
+    <div class="table-wrap fut-inner"><table class="data fut-table fut-wrap">
+      <thead><tr><th>File</th><th>What it holds</th><th>On this Mac</th></tr></thead>
+      <tbody>{% for f in v.files %}<tr><td><code>{{ f.name }}</code></td><td>{{ f.what }}</td><td>{{ 'yes' if f.present else 'not kept (older than the files kept, or not published)' }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="fut-fn">Raw files are in <code>data/futures/raw</code>; the stored rows are in <code>data/futures.db</code>. Prices are NSE's official, unadjusted figures. FII and DII cash flows come from TapeTide, filings from NSE's corporate-announcements feed.</p>
+  </div>
+</section>
+
+{{ disclaimer() }}
+</div>
+{% endblock %}

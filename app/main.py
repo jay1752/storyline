@@ -4,6 +4,7 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from app import futures as futures_pkg
 from app import seed as seed_module
 from app.auth.middleware import AuthMiddleware
 from app.db import ensure_platform_admin, get_market_conn, get_users_conn, init_db
@@ -45,6 +46,9 @@ app.include_router(management.router)
 app.include_router(portfolio.router)
 app.include_router(admin.router)
 app.include_router(agents_routes.router)
+if futures_pkg.enabled():   # local-only: the Futures tracker tab and its pages (app/futures)
+    from app.routes import futures as futures_routes
+    app.include_router(futures_routes.router)
 app.include_router(search.router)
 app.include_router(settings.router)
 app.include_router(chat.router)

@@ -86,6 +86,13 @@ SOURCES = {
     "fred": FredSource(),
 }
 
+from app import futures as _futures
+
+if _futures.enabled():   # local-only: the futures tracker's daily pull (app/futures); never registered on the deployed app
+    from app.futures.source import FuturesTrackerSource
+
+    SOURCES["futures_tracker"] = FuturesTrackerSource()
+
 TARGETS = ["universe", "quarterly", "prices", "institutional", "macro"]
 
 MAX_CONCURRENT_JOBS = 4  # walked back from 7 after real failures: running all 8 sources at once (bse_shareholding

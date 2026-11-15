@@ -2,6 +2,7 @@
 {% block title %}Platform admin · Tenetfolio{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="/static/css/agents.css?v={{ asset_version('css/agents.css') }}">
+{% for key, label in tabs %}{% if key == 'futures' %}<link rel="stylesheet" href="/static/css/futures.css?v={{ asset_version('css/futures.css') }}">{% endif %}{% endfor %}
 <div class="page-head">
   <div class="page-head-main">
     <span class="eyebrow">System · platform admin</span>

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_futures_macros.html" import tile, disclaimer %}
+{% block title %}{{ p.symbol }} · Futures tracker · Tenetfolio{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/css/futures.css?v={{ asset_version('css/futures.css') }}">
+<div class="fut" id="fut-root" data-symbol="{{ p.symbol }}" data-tab="{{ p.tab }}">
+
+<header class="page-head">
+  <div class="page-head-main">
+    <span class="eyebrow">System · platform admin · <a href="/admin?tab=futures">Futures tracker</a> · {{ p.symbol }}</span>
+    <h1 class="page-title">{{ p.symbol }}</h1>
+    <p class="page-sub">{{ p.name }}{% if p.sector %} · {{ p.sector }}{% endif %}{% if p.sector_index %} · {{ p.sector_index }}{% endif %} · lot {{ p.lot }}{% if p.near_exp %} · near month expires {{ p.near_exp|flabel }}{% endif %}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/admin?tab=futures">Back to list</a>
+    <button type="button" class="btn" id="fut-pull">Pull latest</button>
+    <a class="btn btn-primary" href="/admin/futures/{{ p.symbol }}?tab=plan#agents">Run trade agents</a>
+  </div>
+</header>
+
+<div class="fut-chips">
+  {% for c in p.chips %}<span class="badge {{ c.tone }}">{{ c.text }}</span>{% endfor %}
+  <span class="badge neutral fut-localonly">Local only</span>
+</div>
+
+<nav class="admin-tabs fut-tabs" aria-label="Stock page">
+  <a class="admin-tab {{ 'on' if p.tab == 'data' }}" href="/admin/futures/{{ p.symbol }}">Data</a>
+  <a class="admin-tab {{ 'on' if p.tab == 'plan' }}" href="/admin/futures/{{ p.symbol }}?tab=plan">Plan and agents</a>
+</nav>
+
+<div class="fut-kpis">{% for t in p.tiles %}{{ tile(t) }}{% endfor %}</div>
+
+{% if p.tab == 'plan' %}{% include "_futures_plan.html" %}{% else %}{% include "_futures_data.html" %}{% endif %}
+
+{{ disclaimer() }}
+</div>
+<script src="/static/js/futures.js?v={{ asset_version('js/futures.js') }}"></script>
+{% endblock %}

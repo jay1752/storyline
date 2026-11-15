@@ -1,0 +1,234 @@
+{% from "_futures_macros.html" import dt, pips, strip, disclaimer %}
+{# futures.css is linked by the admin shell (admin.html): htmx drops a <link> from swapped content #}
+<div class="fut" id="fut-root">
+
+<section class="section">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">Futures tracker <span class="badge accent">local only</span></h2>
+      <span class="section-note">Daily NSE data kept for every F&amp;O stock · runs on this Mac only, never on tenetfolio.com</span>
+    </div>
+    <div class="inline-controls">
+      <button type="button" class="btn" id="fut-add-toggle" aria-expanded="false" aria-controls="fut-add">Add stock</button>
+      <button type="button" class="btn btn-primary" id="fut-pull">Pull latest NSE files</button>
+    </div>
+  </div>
+
+  <form class="fut-add" id="fut-add" method="post" action="/admin/futures/track" hidden autocomplete="off">
+    <div class="fut-combo">
+      <input class="form-input" id="fut-add-q" name="symbol" placeholder="Search an F&amp;O stock: symbol or company" required maxlength="20" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fut-add-list">
+      <ul class="fut-suggest" id="fut-add-list" role="listbox" hidden></ul>
+    </div>
+    <select class="form-input" name="bucket" aria-label="Group">
+      <option value="watching">Watching</option><option value="planned">Planned</option><option value="open">Open</option>
+    </select>
+    <button class="btn btn-primary" type="submit">Track</button>
+    <span class="rule-msg">Only stocks with futures can be tracked. Filings and deals are read from NSE when you add it.</span>
+  </form>
+
+  <div class="fut-status" id="fut-status" role="status">
+    {% set st = v.status %}
+    <span class="fut-dotl {{ 'live' if st.last else 'off' }}"></span>
+    {% if st.last %}
+      <span>Stored to <b>{{ st.last_label }}</b> ({{ st.sessions }} sessions, final NSE files).
+      {% if st.due_now %}<b>{{ st.next_label }}'s files are due now</b>: pull to fetch them.{% else %}The next files, for {{ st.next_label }}, are due about 7 PM IST.{% endif %}
+      The scheduler pulls them at 19:30 IST on weekdays (Admin → Data ingestion → Scheduled jobs).</span>
+    {% else %}
+      <span>Nothing stored yet. The first pull downloads about 35 sessions of NSE files and takes a few minutes.</span>
+    {% endif %}
+  </div>
+  {% for w in st.warnings %}<p class="fut-warn">Last pull: {{ w }}</p>{% endfor %}
+
+  {% if v.empty %}
+  <div class="card fut-empty">
+    <div class="card-body">
+      <h3 class="section-title">Start the record</h3>
+      <p class="prose">Press <b>Pull latest NSE files</b>. It fetches, for each of the last 35 trading days, NSE's cash and F&amp;O bhavcopies, index closes and participant positions, then derives each day's type for every stock (long buildup, short covering, short buildup, long unwinding). After that it adds one day at a time and never fetches a stored day again.</p>
+      <p class="prose">Progress shows in <i>Admin → Data ingestion → Ingestion runs</i> as <code>futures_tracker</code>. The raw files are kept in <code>data/futures/raw</code> and the rows in <code>data/futures.db</code>; neither is ever deployed.</p>
+    </div>
+  </div>
+  {% else %}
+
+  {% set o = v.overview %}
+  <div class="fut-kpis">
+    <div class="kpi fut-tile">
+      <span class="kpi-label">Nifty vs its 200-day average</span>
+      {% if o.nifty %}
+        <b class="kpi-value">{{ '{:,.0f}'.format(o.nifty.close) }}</b>
+        <span class="fut-ks {{ o.nifty.chg|ftone }}">{{ o.nifty.chg|fsg(2) }}% on {{ v.status.last_label }}</span>
+        <span class="fut-kd">{% if o.nifty.dma200 %}200-DMA is {{ '{:,.0f}'.format(o.nifty.dma200) }}, so Nifty is {{ 'above' if o.nifty.rel >= 0 else 'below' }} it ({{ o.nifty.rel|fsg(1) }}%). Half size while the weekly close is below it.{% else %}Not enough history for a 200-day average.{% endif %}</span>
+        {% if o.vix %}<span class="fut-ctx">India VIX {{ '%.2f'|format(o.vix.value) }}{% if o.vix.ctx %}: {{ o.vix.ctx }}{% endif %}</span>{% endif %}
+      {% else %}<b class="kpi-value">—</b>{% endif %}
+    </div>
+    <div class="kpi fut-tile">
+      <span class="kpi-label">FII cash buying{% if o.flows %}, {{ o.flows.n }} sessions{% endif %}</span>
+      {% if o.flows %}
+        <b class="kpi-value {{ o.flows.fii|ftone }}">{{ o.flows.fii|fsg(0) }} cr</b>
+        <span class="fut-ks">DII {{ o.flows.dii|fsg(0) }} cr</span>
+        <span class="fut-kd">{{ o.flows.first|fshort }} to {{ o.flows.last|fshort }}. Latest: {% for d, f in o.flows.recent %}{{ d|fshort }} {{ f|fsg(0) }}{{ ', ' if not loop.last }}{% endfor %} (₹ cr).</span>
+        {% if o.flows.ctx %}<span class="fut-ctx">FII: {{ o.flows.ctx }}{% if o.flows.dii_ctx %}; DII: {{ o.flows.dii_ctx }}{% endif %}</span>{% endif %}
+      {% else %}<b class="kpi-value">—</b><span class="fut-kd">FII/DII cash comes from TapeTide at each pull.</span>{% endif %}
+    </div>
+    <div class="kpi fut-tile">
+      <span class="kpi-label">FII stock futures</span>
+      {% if o.positions %}
+        <b class="kpi-value {{ o.positions.stk|ftone }}">{{ (o.positions.stk / 100000)|fsg(2) }} lakh</b>
+        <span class="fut-ks">net contracts</span>
+        <span class="fut-kd">In index futures FIIs are net {{ (o.positions.idx / 100000)|fsg(2) }} lakh{% if o.positions.ls %}: long/short ratio {{ '%.2f'|format(o.positions.ls) }}{% endif %}.</span>
+        {% if o.positions.ctx %}<span class="fut-ctx">Stock futures: {{ o.positions.ctx }}{% if o.positions.ls_ctx %}; index long/short: {{ o.positions.ls_ctx }}{% endif %}</span>{% endif %}
+      {% else %}<b class="kpi-value">—</b>{% endif %}
+    </div>
+    <div class="kpi fut-tile">
+      <span class="kpi-label">Coming up</span>
+      <ul class="fut-up">{% for d, e in o.upcoming %}<li><b>{{ d }}</b> {{ e }}</li>{% else %}<li class="fut-kd">Nothing on the calendar.</li>{% endfor %}</ul>
+    </div>
+    <div class="kpi fut-tile">
+      <span class="kpi-label">Your futures budget</span>
+      <b class="kpi-value">{{ o.budget.budget|finr }}</b>
+      <span class="fut-ks">{{ 'set by you' if o.budget.budget_set else 'planned (5 Nov); edit it' }}</span>
+      <span class="fut-kd">Max loss per trade: <b>{{ o.budget.max_loss|finr if o.budget.max_loss else 'not set' }}</b>.
+        {% if o.budget.risk_lo is not none %}One lot at a plan's stop risks {{ o.budget.risk_lo|finr }}{% if o.budget.risk_hi != o.budget.risk_lo %} to {{ o.budget.risk_hi|finr }}{% endif %} across {{ o.budget.n_plans }} plan{{ 's' if o.budget.n_plans != 1 }}.{% endif %}</span>
+      <details class="fut-edit"><summary>Edit</summary>
+        <form method="post" action="/admin/futures/settings" class="fut-mini">
+          <label>Budget ₹<input class="form-input" name="budget" value="{{ o.budget.budget|int if o.budget.budget_set else '' }}" placeholder="500000" inputmode="numeric"></label>
+          <label>Max loss per trade ₹<input class="form-input" name="max_loss" value="{{ o.budget.max_loss|int if o.budget.max_loss else '' }}" placeholder="25000" inputmode="numeric"></label>
+          <button class="btn btn-sm btn-primary" type="submit">Save</button>
+        </form>
+      </details>
+    </div>
+  </div>
+
+  <div class="fut-filters">
+    <nav class="fut-seg" aria-label="Which stocks">
+      {% for key, label in [('tracked','Tracked'),('planned','Planned'),('watching','Watching'),('open','Open'),('all','All F&O')] %}
+      <a href="#" hx-get="/admin/tab/futures?scope={{ key }}&sort={{ v.sort }}" hx-target="#admin-tab" hx-swap="innerHTML" class="{{ 'on' if v.scope == key }}">{{ label }} <i>{{ v.counts[key] }}</i></a>
+      {% endfor %}
+    </nav>
+    <form class="fut-search" hx-get="/admin/tab/futures" hx-target="#admin-tab" hx-swap="innerHTML" hx-trigger="submit, keyup changed delay:400ms from:input[name=q]">
+      <input type="hidden" name="scope" value="{{ v.scope }}">
+      <input class="form-input" type="search" name="q" value="{{ v.q }}" placeholder="Search symbol or name" aria-label="Search symbol or name">
+      <select class="form-input" name="sort" aria-label="Sort" hx-get="/admin/tab/futures" hx-target="#admin-tab" hx-swap="innerHTML" hx-include="closest form">
+        <option value="score" {{ 'selected' if v.sort == 'score' }}>Sort: money-flow score</option>
+        <option value="buying" {{ 'selected' if v.sort == 'buying' }}>Sort: buying with volume</option>
+        <option value="return" {{ 'selected' if v.sort == 'return' }}>Sort: 2-week return</option>
+        <option value="results" {{ 'selected' if v.sort == 'results' }}>Sort: results date</option>
+        <option value="name" {{ 'selected' if v.sort == 'name' }}>Sort: symbol</option>
+      </select>
+    </form>
+  </div>
+
+  <div class="fut-legend">
+    <span>Last 10 sessions, oldest on the left. Five strips, top to bottom: price move (green up, red down); cash volume vs normal; delivered shares vs normal (green on up days, red on down days); fresh futures OI day type; futures volume vs normal. Darker is more.</span>
+    <span class="fut-lgi"><i class="fut-sw sq k-pos" style="--op:.95"></i>long buildup</span>
+    <span class="fut-lgi"><i class="fut-sw sq k-hatch-up"></i>short covering</span>
+    <span class="fut-lgi"><i class="fut-sw sq k-neg" style="--op:.95"></i>short buildup</span>
+    <span class="fut-lgi"><i class="fut-sw sq k-hatch-down"></i>long unwinding</span>
+    <span>Volume × is the last session's cash volume against its mean of the previous 50 sessions. Delivered ₹ cr is the last session's delivered shares at the close. The badge marks a heavy up day in the last three sessions: up 1% or more, volume 2× or more, delivered shares 1.5× their previous 20 sessions and 1.5× the year's median day. It describes where money moved and does not forecast.</span>
+    <span>Stop is the nightly scan's stop for a buy at the last close: the lower of the last two sessions' lows, never closer than 1 ATR under the close (an asterisk marks the 1-ATR floor), with its distance in ATRs and as a share of the close. 1-lot loss is that distance times one lot of the contract with 25 or more days left, before any gap at the open; no rupee ceiling applies. Over three years such a stop was hit within 10 sessions 33% of the time and, like every other stop, earned about the same per rupee risked, so it sets how often you are shaken out and what a lot loses, not the edge.</span>
+  </div>
+
+  <div class="table-wrap fut-listwrap">
+    <table class="data fut-list">
+      <thead><tr><th>Stock</th><th class="r">Last close</th><th class="r" title="The last session's cash volume against its mean of the previous 50 sessions">Volume ×</th><th class="r" title="The last session's delivered shares times the close, in rupees crore">Delivered ₹ cr</th><th class="r" title="The nightly scan's stop for a buy at the last close: the lower of the last two sessions' lows, never closer than 1 ATR under the close">Stop</th><th class="r" title="What one lot of the contract with 25 or more days left loses from the last close to that stop, before any gap at the open">1-lot loss</th><th>Last 10 sessions</th><th>Flow score</th><th>Stage</th><th>Futures, 2 wk</th><th>Plan and next trigger</th><th>Agents</th></tr></thead>
+      {% for g in v.groups %}
+      <tbody>
+        <tr class="fut-grp"><th colspan="12">{{ g.title }} <span>{{ g.note }}</span></th></tr>
+        {% for r in g.rows %}
+        <tr>
+          <td class="fut-c-stock">
+            <a class="fut-sym" href="/admin/futures/{{ r.symbol }}">{{ r.symbol }}</a>
+            <span class="fut-sn">{{ r.name }}</span>
+            <span class="fut-mut">lot {{ r.lot }}{% if r.results %} · results {{ r.results|fshort }}{% endif %}{% if r.banned %} · <b class="neg">F&amp;O ban</b>{% endif %}{% if r.fno_since %} · new to F&amp;O{% endif %}</span>
+          </td>
+          <td class="r">
+            <span class="fut-px">{{ r.close|fnum(2) }}</span>
+            <span class="fut-p2 {{ r.chg|ftone }}">{{ r.chg|fsg(2) }}%</span>
+            <span class="fut-mut">{{ r.last_label }}</span>
+          </td>
+          <td class="r">
+            {% if r.buy and r.buy.vol_x is not none %}<span class="fut-px">{{ r.buy.vol_x|fnum(1) }}×</span>
+            <span class="fut-mut fut-nw" title="The last session's cash volume against its mean of the previous 50 sessions">vs 50 sessions</span>
+            {% else %}<span class="fut-mut">—</span>{% endif %}
+          </td>
+          <td class="r">
+            {% if r.buy and r.buy.dlv_cr is not none %}<span class="fut-px">{{ r.buy.dlv_cr|fnum(0) }}</span>
+            <span class="fut-mut fut-nw" title="The last session's delivered shares against the mean of the previous 20 sessions{% if r.buy.year_x is not none %} and against the median day of the previous 250{% endif %}">{% if r.buy.dq_x is not none %}{{ r.buy.dq_x|fnum(1) }}× normal{% endif %}{% if r.buy.year_x is not none %} · {{ r.buy.year_x|fnum(1) }}× its year{% endif %}</span>
+            {% if r.buy.ago is not none %}<span class="badge accent fut-nw" title="A heavy up day in the last three sessions: up 1% or more, volume 2× or more, delivered shares 1.5× normal and 1.5× the year's median day{% if r.buy.days > 1 %}; {{ r.buy.days }} such days in the last three sessions{% endif %}">{{ 'heavy up day' if r.buy.ago == 0 else (r.buy.ago ~ 'd ago heavy up') }}</span>{% endif %}
+            {% else %}<span class="fut-mut">—</span>{% endif %}
+          </td>
+          <td class="r">
+            {% if r.stop %}<span class="fut-px" title="{{ 'The 1-ATR floor sets this stop: the lower of the last two lows is closer than 1 ATR to the close' if r.stop.floor else 'The lower of the last two lows' }}">{{ r.stop.stop|fnum(2) }}{{ '*' if r.stop.floor }}</span>
+            <span class="fut-mut fut-nw" title="Distance from the last close to the stop, in ATRs (14 sessions) and as a share of the close">{{ r.stop.dist_atr|fnum(1) }} ATR · {{ r.stop.dist_pct|fnum(1) }}%</span>
+            {% else %}<span class="fut-mut">—</span>{% endif %}
+          </td>
+          <td class="r">
+            {% if r.stop and r.stop.loss is not none %}<span class="fut-px">{{ r.stop.loss|finr }}</span>
+            <span class="fut-mut fut-nw" title="One lot of the {{ r.stop.month }} contract, the nearest with 25 or more days left; its value in rupees lakh at the last close">{{ r.stop.month }} lot {{ r.stop.lot }} · ₹{{ r.stop.lot_val_l|fnum(1) }}L</span>
+            {% else %}<span class="fut-mut">—</span>{% endif %}
+          </td>
+          <td class="fut-c-strips">
+            {{ strip(r.strips.price, 'Daily price move in percent, oldest first') }}
+            {{ strip(r.strips.vol, 'Cash volume against normal, oldest first') }}
+            {{ strip(r.strips.deliv, 'Delivered shares against normal, oldest first') }}
+            {{ strip(r.strips.fut, 'Futures day type, oldest first') }}
+            {{ strip(r.strips.fvol, 'Futures volume against normal, oldest first') }}
+          </td>
+          <td>
+            {% if r.score is not none %}<span class="fut-score {{ r.money }}">{{ '%+d'|format(r.score) if r.score else '0' }}</span>{{ pips(r.parts) }}
+            <span class="fut-mut fut-nw">{% if r.ret is not none %}{{ r.ret|fsg(1) }}% in 2 wk{% endif %}</span>
+            {% if r.score_old is not none and r.score_old != r.score %}<span class="fut-mut fut-nw" title="The old fixed thresholds on the 20-session baseline">old rule {{ '%+d'|format(r.score_old) if r.score_old else '0' }}</span>{% endif %}
+            {% if r.year_pct is not none %}<span class="fut-mut fut-nw" title="Delivered shares of the last 10 sessions against this stock's 10-day averages over the past year">delivery {{ r.year_pct|ford }} pct of its year</span>{% endif %}
+            {% else %}<span class="fut-mut">needs 10 + 10 sessions</span>{% endif %}
+          </td>
+          <td>{% if r.stage %}<span class="fut-stage s{{ r.stage[0] }}" title="Weinstein stage {{ r.stage }}: the 30-week average moved {{ r.stage_slope|fsg(1) }}% in 5 weeks{% if r.stage_mrs is not none %}; strength against Nifty {{ r.stage_mrs|fsg(1) }}{% endif %}">{{ r.stage }}</span>{% elif r.tracked %}<span class="fut-mut">—</span>{% else %}<span class="fut-mut" title="Stage is worked out for tracked stocks">·</span>{% endif %}</td>
+          <td class="fut-c-fut">
+            <span>OI {{ (r.oi_chg|fsg(1) ~ '%') if r.oi_chg is not none else '—' }}</span>
+            <span>basis {{ (r.basis|fsg(2) ~ '%') if r.basis is not none else '—' }}</span>
+            <span>MWPL {{ r.mwpl|fnum(1) if r.mwpl is not none else '—' }}{{ '%' if r.mwpl is not none }}</span>
+          </td>
+          <td class="fut-c-plan">
+            {% if r.tracked %}
+              <span class="badge {{ r.plan_status[1] if r.plan_status[1] != 'dash' else 'neutral' }}">{{ r.plan_status[0] }}</span>
+              {% if r.headline %}<div class="fut-pl">{{ r.headline }}</div>{% endif %}
+              <span class="fut-mut">
+                {% if r.triggers_n %}{{ r.triggers_met }} of {{ r.triggers_n }} triggers met{% endif %}
+                {% if r.risk %}{% if r.triggers_n %} · {% endif %}1 lot risks {{ r.risk.min|finr }}{% if r.risk.max != r.risk.min %}–{{ r.risk.max|finr }}{% endif %}{% endif %}
+              </span>
+            {% else %}
+              <form method="post" action="/admin/futures/track" class="fut-inline"><input type="hidden" name="symbol" value="{{ r.symbol }}"><button class="btn btn-sm" type="submit">Track</button></form>
+            {% endif %}
+          </td>
+          <td class="fut-c-ag">
+            {% if r.run and r.run.rating %}<span class="badge pos">{{ r.run.rating }}</span><span class="fut-mut">{{ (r.run.trade_date or r.run.started_at)|fshort }}</span>
+            {% elif r.run %}<span class="badge neutral">{{ r.run.status or 'run' }}</span><span class="fut-mut">{{ (r.run.trade_date or r.run.started_at)|fshort }}</span>
+            {% else %}<span class="fut-mut">not run</span>{% endif %}
+            <a class="btn btn-sm" href="/admin/futures/{{ r.symbol }}?tab=plan#agents">{{ 'Run again' if r.run else 'Run agents' }}</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="12" class="stub">{% if g.key == 'open' %}No open positions. Log a fill on a stock's Plan and agents tab and it moves here.{% elif v.q %}No stock matches “{{ v.q }}”.{% else %}Nothing here yet.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+      {% endfor %}
+    </table>
+  </div>
+  {% if v.scope != 'all' and not v.counts.tracked %}
+  <p class="prose">Nothing is tracked yet. Use <b>Add stock</b>, or open <i>All F&amp;O</i>, sorted by money-flow score, and press Track on a name.</p>
+  {% endif %}
+
+  <div class="card fut-how">
+    <div class="card-body">
+      <h3 class="section-title">How the daily pull works</h3>
+      <div class="fut-steps">
+        <div><b>1 · FETCH</b>At 19:30 IST on weekdays (or when you press the button) the app downloads the day's NSE cash and futures files, index closes, participant positions, position limits and ban list, plus FII/DII cash, filings and bulk and block deals.</div>
+        <div><b>2 · STORE</b>One row per stock per day is added and nothing else is touched. So far: {{ v.status.sessions }} sessions for {{ v.counts.all }} F&amp;O stocks.</div>
+        <div><b>3 · CHECK</b>The day types, six checks, stage and levels are recomputed from the stored rows each time you open a page, and every plan's triggers are tested against the latest day.</div>
+        <div><b>4 · DECIDE</b>Open a stock, read its day-by-day record, and run the trade agents when a trigger fires or the score changes. You enter fills by hand: nothing here places an order.</div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{{ disclaimer() }}
+</div>
+<script src="/static/js/futures.js?v={{ asset_version('js/futures.js') }}"></script>

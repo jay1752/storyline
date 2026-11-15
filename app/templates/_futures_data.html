@@ -1,0 +1,184 @@
+{% from "_futures_macros.html" import dt, legend %}
+{% set D = p.D %}{% set S = p.S %}{% set T = p.tables %}
+
+<section class="card fut-card">
+  <div class="fut-chead"><h2 class="section-title">Everything the agents read, tracked day by day</h2><span class="section-note">NSE final files · every day stays stored</span></div>
+  <div class="fut-cbody">
+    <div class="fut-facts">
+      <div><b>Shaded band</b>The last {{ D.n - D.win0 }} sessions: the window the agents read. The {{ D.base.n }} sessions before it are their baseline for what is normal.</div>
+      <div><b>Colour</b>Green means the day closed up, red closed down. Pale means closing positions, solid means fresh ones.</div>
+      <div><b>Hover</b>Move along any chart to read that day's numbers; click to open the day's own page.</div>
+      <div><b>Open a day</b>Every date in the tables below opens that day's page with every field the agents saw.</div>
+    </div>
+    <nav class="fut-seg" aria-label="Rows shown in the tables">
+      {% for n in (10, 20, 30) %}<a href="/admin/futures/{{ p.symbol }}?rows={{ n }}" class="{{ 'on' if p.rows == n }}">{{ n }} sessions</a>{% endfor %}
+    </nav>
+  </div>
+</section>
+
+<section class="card fut-card">
+  <div class="fut-cbody fut-charts" id="fut-charts" data-day-url="/admin/futures/{{ p.symbol }}/">
+    <svg class="fut-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+      <pattern id="fut-hatch-up" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" style="fill: var(--c-up)" fill-opacity=".14"/><rect width="2" height="5" style="fill: var(--c-up)"/></pattern>
+      <pattern id="fut-hatch-down" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="5" height="5" style="fill: var(--c-down)" fill-opacity=".14"/><rect width="2" height="5" style="fill: var(--c-down)"/></pattern>
+    </defs></svg>
+    {% for item in p.panels %}
+      {% if item.kind == 'group' %}
+        <h3 class="fut-group">{{ item.title }} <i>{{ item.note }}</i></h3>
+      {% elif item.kind == 'axis' %}
+        <div class="fut-chart fut-axis">{{ item.svg|safe }}</div>
+      {% else %}
+        <div class="fut-panel">
+          <div class="fut-ph"><b>{{ item.title }}</b><span class="sub">{{ item.sub }}</span><span class="rd">{{ item.read }}</span></div>
+          {{ legend(item.legend) }}
+          <div class="fut-chart">{{ item.svg|safe }}</div>
+        </div>
+      {% endif %}
+    {% endfor %}
+    <div class="fut-tip" id="fut-tip" hidden></div>
+    <script type="application/json" id="fut-tips">{{ p.tips|tojson }}</script>
+
+    <h3 class="fut-group">Filings and events <i>NSE announcements and corporate actions in view</i></h3>
+    <div class="fut-events">
+      {% for e in D.events if e.kind != 'meeting' %}
+        <div class="fut-ev"><b>{{ e.date|flabel }}{% if e.time %} {{ e.time }}{% endif %}</b><span class="fut-evk">{{ 'Action' if e.kind == 'action' else 'Filing' }}</span>
+          <span>{{ e.title }}{% if e.text and e.kind == 'filing' %}. <span class="fut-mut">{{ e.text[:230] }}{{ '…' if e.text|length > 230 }}</span>{% endif %}{% if e.url %} <a href="{{ e.url }}" target="_blank" rel="noopener">filing</a>{% endif %}</span></div>
+      {% endfor %}
+      {% for lab, exp in D.expiries.items() if exp in D.dates %}
+        <div class="fut-ev"><b>{{ exp|flabel }}</b><span class="fut-evk">Expiry</span><span>{{ lab }} contracts expired.</span></div>
+      {% endfor %}
+      {% if not D.events and not D.expiries %}<p class="stub">No filings stored for this stock yet. They are fetched when a stock is tracked and at each pull.</p>{% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="card fut-card">
+  <div class="fut-chead"><h2 class="section-title">Cash market, day by day</h2><span class="section-note">NSE bhavcopy · the market analyst's table A1</span></div>
+  <div class="table-wrap fut-inner">
+    <table class="data fut-table">
+      <thead><tr><th>Date</th><th class="r">Open</th><th class="r">High</th><th class="r">Low</th><th class="r">Close</th><th class="r">Chg</th><th class="r">VWAP</th><th class="r">Vol. (lakh)</th><th class="r">× 50-day</th><th class="r">Deliv. (lakh)</th><th class="r">Deliv. %</th><th class="r">× normal</th><th class="r">vs Nifty</th><th class="r">vs sector</th></tr></thead>
+      <tbody>
+      {% for r in T.cash|reverse %}
+        <tr>
+          <td><a class="fut-dl" href="/admin/futures/{{ p.symbol }}/{{ r.date }}">{{ r.label }}</a></td>
+          <td class="r">{{ r.o|fnum }}</td><td class="r">{{ r.h|fnum }}</td><td class="r">{{ r.l|fnum }}</td><td class="r b">{{ r.c|fnum }}</td>
+          <td class="r {{ r.chg|ftone }}">{{ r.chg|fsg(2) }}%</td><td class="r">{{ r.vwap|fnum }}</td>
+          <td class="r">{{ r.vol|fnum(1) }}</td><td class="r">{{ r.vx|fnum(2) }}{{ '×' if r.vx is not none }}</td><td class="r">{{ r.dq|fnum(1) }}</td><td class="r">{{ r.dp|fnum(1) }}%</td>
+          <td class="r">{% if r.dx is not none %}<span class="{{ 'hot' if r.dx >= 1.5 }}">{{ r.dx|fnum(2) }}×</span>{% else %}—{% endif %}</td>
+          <td class="r">{{ r.vn|fsg(2) }}</td><td class="r">{{ r.vs|fsg(2) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="fut-fn"><b>Normal</b> delivery is the average of the {{ D.base.n }} sessions before the window: {{ ((D.base.dq or 0) / 100000)|fnum(1) }} lakh shares, {{ D.base.dp|fnum(1) }}% (range {{ D.base.dp_min|fnum(1) }}–{{ D.base.dp_max|fnum(1) }}%). <b>× 50-day</b> is the day's volume over the average of the 50 sessions before it. Chg is in percent; vs Nifty and vs sector are percentage points.</p>
+</section>
+
+<section class="card fut-card">
+  <div class="fut-chead"><h2 class="section-title">Futures by contract, day by day</h2><span class="section-note">NSE F&amp;O bhavcopy · tables A2 to A4 · OI in lots of {{ D.lot }}</span></div>
+  <div class="table-wrap fut-inner">
+    <table class="data fut-table">
+      <thead>
+        <tr class="fut-band"><th></th>{% for n, exp in T.legs %}<th colspan="5">{{ n }} future (expires {{ exp|fshort }})</th>{% endfor %}<th colspan="6">All months</th></tr>
+        <tr><th>Date</th>{% for n, exp in T.legs %}<th class="r">Close</th><th class="r">Basis</th><th class="r">OI</th><th class="r">OI chg</th><th class="r">Volume</th>{% endfor %}<th class="r">OI</th><th class="r">Chg %</th><th class="r">Volume</th><th class="r">Fresh ΔOI</th><th class="r">Next mo.</th><th>Day type</th></tr>
+      </thead>
+      <tbody>
+      {% for r in T.fut|reverse %}
+        <tr>
+          <td><a class="fut-dl" href="/admin/futures/{{ p.symbol }}/{{ r.date }}">{{ r.label }}</a></td>
+          {% for l in r.legs %}<td class="r">{{ l.close|fnum }}</td><td class="r">{{ l.basis|fsg(2) }}%</td><td class="r">{{ l.oi|fnum(0) }}</td><td class="r">{{ l.doi|fsg(0) }}</td><td class="r">{{ l.vol|fnum(0) }}</td>{% endfor %}
+          <td class="r b">{{ r.oi_all|fnum(0) }}</td><td class="r">{{ r.oi_chg|fsg(1) }}%</td><td class="r">{{ r.fvol|fnum(0) }}</td><td class="r">{{ r.doi|fsg(0) }}</td><td class="r">{{ r.nxt|fnum(1) }}{{ '%' if r.nxt is not none }}</td>
+          <td>{{ dt(r.cls) }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="fut-fn"><b>OI</b> is open interest in lots of the near-month contract, so a lot-size revision does not distort it. <b>Fresh ΔOI</b> leaves out contracts that expired that day. <b>Next mo.</b> is the next month's share of all-month OI; it climbs towards 90% as positions roll before an expiry, then restarts near 1%. <b>Day type:</b> LB long buildup, SC short covering, SB short buildup, LU long unwinding.</p>
+</section>
+
+<section class="card fut-card">
+  <div class="fut-chead"><h2 class="section-title">The market around it, day by day</h2><span class="section-note">NSE index files · cash flows · participant OI · all F&amp;O stocks that day</span></div>
+  <div class="table-wrap fut-inner">
+    <table class="data fut-table">
+      <thead>
+        <tr class="fut-band"><th></th><th colspan="2">Nifty 50</th><th colspan="2">{{ D.sector_name or 'Sector index' }}</th><th>VIX</th><th colspan="2">Cash flows (₹ cr)</th><th colspan="3">FII positions</th><th colspan="4">F&amp;O stocks by day type</th></tr>
+        <tr><th>Date</th><th class="r">Close</th><th class="r">Chg</th><th class="r">Close</th><th class="r">Chg</th><th class="r">Close</th><th class="r">FII</th><th class="r">DII</th><th class="r">Stock fut. (lakh)</th><th class="r">Index fut. (lakh)</th><th class="r">Index L/S</th><th class="r">LB</th><th class="r">SC</th><th class="r">SB</th><th class="r">LU</th></tr>
+      </thead>
+      <tbody>
+      {% for r in T.mkt|reverse %}
+        <tr>
+          <td><a class="fut-dl" href="/admin/futures/{{ p.symbol }}/{{ r.date }}">{{ r.label }}</a></td>
+          <td class="r">{{ r.nifty|fnum }}</td><td class="r {{ r.nifty_chg|ftone }}">{{ r.nifty_chg|fsg(2) }}%</td>
+          <td class="r">{{ r.sector|fnum }}</td><td class="r {{ r.sector_chg|ftone }}">{{ r.sector_chg|fsg(2) }}%</td>
+          <td class="r">{{ r.vix|fnum }}</td>
+          <td class="r {{ r.fii|ftone }}">{{ r.fii|fsg(0) }}</td><td class="r {{ r.dii|ftone }}">{{ r.dii|fsg(0) }}</td>
+          <td class="r">{{ r.fii_stk|fsg(2) }}</td><td class="r">{{ r.fii_idx|fsg(2) }}</td><td class="r">{{ r.ls|fnum }}</td>
+          <td class="r">{{ r.br.LB if r.br.LB is not none else '—' }}</td><td class="r">{{ r.br.SC if r.br.SC is not none else '—' }}</td><td class="r">{{ r.br.SB if r.br.SB is not none else '—' }}</td><td class="r">{{ r.br.LU if r.br.LU is not none else '—' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="fut-fn">FII and DII cash flows are TapeTide's compilation of exchange data; days it does not cover show a dash. FII positions come from NSE's participant-wise open interest file. The last four columns count the F&amp;O stocks (about {{ D.n_fno[-1] or 217 }}) in each day type that session.
+    {% if p.sector_index is none %}No sector index is set for this stock; choose one on the Plan and agents tab.{% endif %}</p>
+</section>
+
+{% if p.indicators %}
+<section class="card fut-card">
+  <div class="fut-chead"><h2 class="section-title">Indicators the agents can pick</h2><span class="section-note">computed from the same price history the app uses</span></div>
+  <div class="table-wrap fut-inner">
+    <table class="data fut-table fut-ind">
+      <thead><tr><th>Indicator</th><th>Group</th>{% for h in p.indicators[0].heads %}<th class="r">{{ h }}</th>{% endfor %}<th>What it says</th></tr></thead>
+      <tbody>
+      {% for r in p.indicators %}
+        <tr><td class="b">{{ r.name }}</td><td class="fut-mut">{{ r.group }}</td>{% for c in r.cells %}<td class="r {{ 'b' if loop.first }}">{{ c }}</td>{% endfor %}<td class="fut-read">{{ r.read }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="fut-fn">The agents choose up to 8 of 12 indicators; the MACD signal and histogram and the Bollinger middle and lower band are computed alongside. Long averages use the app's price history (dividend-adjusted, as the agents' tool sees it) for the days before the tracker's first session and NSE's own bars after, so a 200-day average can differ from an unadjusted one by a rupee or two.</p>
+</section>
+{% endif %}
+
+<div class="fut-grid2">
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">How this data scores: six checks</h2><span class="section-note">daily data only · +2 or more means money in</span></div>
+    <div class="fut-cbody">
+      {% if S.checks %}
+        {% for c in S.checks %}
+        <div class="fut-ck">
+          <span class="no">{{ c.no }}</span>
+          <div><div class="t">{{ c.title }}{% if c.rule == 'own' %} <span class="fut-rule" title="Scored against this stock's own last year">own history</span>{% elif c.rule == 'fixed' %} <span class="fut-rule fixed" title="Scored by the fixed rule on the 20-session baseline">fixed rule</span>{% endif %}</div><div class="d">{{ c.text }}</div></div>
+          <span class="scr {{ 'pos' if c.score > 0 else 'neg' if c.score < 0 else 'z' }}">{{ '%+d'|format(c.score) if c.score else '0' }}{% if c.legacy is not none and c.legacy != c.score %}<small class="fut-old" title="Score under the old fixed rules and the 20-session baseline">old {{ '%+d'|format(c.legacy) if c.legacy else '0' }}</small>{% endif %}</span>
+        </div>
+        {% endfor %}
+        <p class="fut-fn">Total {{ '%+d'|format(S.score) if S.score else '0' }}: {{ {'in': 'money moving in', 'out': 'money moving out', 'mixed': 'mixed'}[S.money] }}.{% if S.score_legacy is not none and S.score_legacy != S.score %} The old fixed rules on the 20-session baseline gave {{ '%+d'|format(S.score_legacy) if S.score_legacy else '0' }}.{% endif %} The figures are scored as shown, to one decimal for returns and flows and two for ratios.
+          Checks marked <i>own history</i> are scored against this stock's own last year: flow and return need the 80th percentile of its own 10-session figures (the 20th for a minus), delivery must be heavy against the last month and against its year, and a heavy day must beat its year's median day too. A check marked <i>fixed rule</i> lacks the history for that (a split, bonus or demerger resets it, as does a recent F&amp;O listing) and keeps the old threshold. This describes where money moved; it was never tested for prediction.
+          {% if S.fno_since %}This stock joined F&amp;O on {{ S.fno_since|flabel }}, so its flow figures are measured from a small first day.{% endif %}</p>
+      {% else %}<p class="stub">Needs 10 sessions in the window and 10 before it.</p>{% endif %}
+    </div>
+  </section>
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">What the window says</h2><span class="section-note">written from the panels and tables above</span></div>
+    <div class="fut-cbody">
+      <ul class="fut-bul">{% for s in p.story %}<li><b>{{ s.head }}</b> {{ s.text }}</li>{% endfor %}</ul>
+    </div>
+  </section>
+</div>
+
+<section class="card fut-card">
+  <div class="fut-chead"><h2 class="section-title">What each agent reads</h2><span class="section-note">so nothing the agents use is missing from this page</span></div>
+  <div class="table-wrap fut-inner">
+    <table class="data fut-table fut-wrap">
+      <thead><tr><th>Agent</th><th>Reads</th><th>How often</th><th>Where it is here</th></tr></thead>
+      <tbody>
+        <tr><td class="b">Market analyst</td><td>Price bars and up to 8 of 12 indicators; the NSE two-week tape: cash volume and delivery, near, next and all-month futures with OI and volume, position limit and ban, sector against Nifty; the market backdrop: Nifty trend, VIX, FII and DII cash, participant OI, F&amp;O breadth, calendar.</td><td>daily</td><td>Every panel and table above. The position limit, ban list and the exact rows it reads are on each day's page.</td></tr>
+        <tr><td class="b">News analyst</td><td>NSE filings and corporate actions with their text, company news, global and macro news.</td><td>as filed</td><td>Filings and events list above. Headlines stay in the agent report.</td></tr>
+        <tr><td class="b">Fundamentals analyst</td><td>Quarterly and annual statements, ratios, insider trades.</td><td>quarterly</td><td>Not a daily series. Quarterly stakes are on the Plan and agents tab; statements stay in the agent report.</td></tr>
+        <tr><td class="b">Sentiment analyst</td><td>Web, news and social chatter.</td><td>as found</td><td>Not a number series. It stays in the agent report.</td></tr>
+        <tr><td class="b">Futures check</td><td>The six checks, weekly stage and averages, results gate, position-limit and ban gates, regime, contract and lot sizing.</td><td>daily</td><td>Six checks above; gates and sizing on the Plan and agents tab.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

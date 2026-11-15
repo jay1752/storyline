@@ -1,0 +1,218 @@
+{% set D = p.D %}{% set S = p.S %}{% set P = p.plan %}
+{% set state_badge = {'met': ('pos', 'Met'), 'not_yet': ('neutral', 'Not yet'), 'manual': ('accent', 'By hand'), 'blocked': ('neg', 'Blocked'), 'watch': ('accent', 'Watch'), 'unknown': ('neutral', 'Unknown')} %}
+
+<div class="fut-grid2">
+  <section class="card fut-card" id="plan">
+    <div class="fut-chead"><h2 class="section-title">Plan and live trigger check</h2>
+      <span class="section-note">{% if P.exists %}{{ P.source or 'edited by hand' }}{% if P.updated_at %} · {{ P.updated_at[:10]|flabel }}{% endif %}{% else %}no plan yet{% endif %}</span></div>
+    <div class="fut-cbody">
+      {% if P.exists %}
+        <p class="fut-p">{{ P.summary or P.headline or '' }}</p>
+        {% if P.triggers %}
+        <h3 class="fut-gl">Triggers</h3>
+        {% for t in p.triggers %}
+        {% set b = state_badge[t.state] %}
+        <div class="fut-kk"><span class="badge {{ b[0] }}">{{ b[1] }}</span><div><span class="t">{{ t.label }}</span>{% if t.detail %}<span class="d">{{ t.detail }}</span>{% endif %}</div></div>
+        {% endfor %}
+        {% endif %}
+      {% else %}
+        <p class="fut-p">There is no plan for {{ p.symbol }} yet. Run the trade agents below, then type the levels and triggers you want to wait for with <b>Edit plan</b>. Nothing is sent anywhere.</p>
+      {% endif %}
+
+      <h3 class="fut-gl">Gates <span>from the futures check</span></h3>
+      {% for g in p.gates %}
+      {% set b = state_badge[g.state] %}
+      <div class="fut-kk"><span class="badge {{ b[0] }}">{{ b[1] }}</span><div><span class="t">{{ g.label }}</span><span class="d">{{ g.detail }}</span></div></div>
+      {% endfor %}
+
+      {% if P.exits %}<h3 class="fut-gl">Exits</h3><p class="fut-p">{{ P.exits }}</p>{% endif %}
+
+      <h3 class="fut-gl">Size <span>against your budget</span></h3>
+      {% if p.sizing %}
+        <p class="fut-p">One lot of {{ D.lot }} risks
+          {% for label, price, rupees, stop in p.sizing.entries %}<b>{{ rupees|finr }}</b> from {{ '{:,.2f}'.format(price) }} (stop {{ '{:,.2f}'.format(stop) }}){{ ', ' if not loop.last }}{% endfor %}:
+          {{ '%.1f'|format(p.sizing.pct_lo) }}% to {{ '%.1f'|format(p.sizing.pct_hi) }}% of your {{ p.sizing.budget|finr }} budget.
+          {% if p.sizing.max_loss %}At a maximum loss of {{ p.sizing.max_loss|finr }} per trade that is <b>{{ p.sizing.lots_at_max if p.sizing.lots_at_max else 0 }}</b> lot{{ 's' if p.sizing.lots_at_max != 1 }} from the deepest entry{% if not p.sizing.lots_at_max %}: one lot already risks more than you allow{% endif %}.
+          {% else %}Set a maximum loss per trade on the list page to see how many lots fit.{% endif %}</p>
+        <p class="fut-fn">{{ P.sizing or '' }}{% if 'argin' not in (P.sizing or '') %} Margin for stock futures is roughly 15–25% of the contract value (an estimate; check the broker's calculator).{% endif %}</p>
+      {% else %}
+        <p class="fut-p">{{ P.sizing or 'Add a buy level and a stop to the plan and the risk per lot appears here.' }}</p>
+      {% endif %}
+
+      <details class="fut-edit" {{ 'open' if not P.exists }}>
+        <summary>Edit plan</summary>
+        <form method="post" action="/admin/futures/{{ p.symbol }}/plan" class="fut-form">
+          <label>Status
+            <select class="form-input" name="status">{% for k, (lab, tone) in p.statuses.items() %}<option value="{{ k }}" {{ 'selected' if (P.status or 'waiting') == k }}>{{ lab }}</option>{% endfor %}</select></label>
+          <label>One line for the list<input class="form-input" name="headline" maxlength="160" value="{{ P.headline or '' }}" placeholder="Buy limits 903 and 887, stop 849"></label>
+          <label class="wide">The plan in plain words<textarea class="form-input" name="summary" rows="3">{{ P.summary or '' }}</textarea></label>
+          <label>Contract<input class="form-input" name="contract" maxlength="20" value="{{ P.contract or '' }}" placeholder="Nov"></label>
+          <label>Lots planned<input class="form-input" name="lots" inputmode="numeric" value="{{ P.lots or '' }}" placeholder="1"></label>
+          <label class="wide">Levels, one per line: <code>buy|stop|target|confirm|note PRICE label</code>
+            <textarea class="form-input mono" name="levels" rows="5" spellcheck="false" placeholder="buy 903 Dip buy 1&#10;buy 887 Dip buy 2&#10;stop 849 Stop on the dip route&#10;confirm 950 Close above&#10;target 976.30 Take a third">{{ p.plan_levels_text }}</textarea></label>
+          <label class="wide">Triggers, one per line: <code>CHECK VALUE wording</code> (use <code>-</code> for no value)
+            <textarea class="form-input mono" name="triggers" rows="5" spellcheck="false" placeholder="close_above 950 Close above 950&#10;delivery_pct_ge 55 Delivery of 55% or more&#10;oi_rising - All-month open interest rising&#10;manual - Read NSE's files first">{{ p.plan_triggers_text }}</textarea>
+            <span class="fut-fn">Checks: {% for k, desc in p.check_types.items() %}<code>{{ k }}</code> {{ desc }}{{ '; ' if not loop.last }}{% endfor %}.</span></label>
+          <label class="wide">Exits<textarea class="form-input" name="exits" rows="2">{{ P.exits or '' }}</textarea></label>
+          <label class="wide">Size note<textarea class="form-input" name="sizing" rows="2">{{ P.sizing or '' }}</textarea></label>
+          <label>Source of this plan<input class="form-input" name="source" maxlength="80" value="{{ P.source or '' }}" placeholder="5 Nov agent run"></label>
+          <label>Risk note for the list<input class="form-input" name="risk_note" maxlength="200" value="{{ P.risk_note or '' }}"></label>
+          <div class="wide"><button class="btn btn-primary" type="submit">Save plan</button></div>
+        </form>
+      </details>
+    </div>
+  </section>
+
+  <section class="card fut-card" id="agents">
+    <div class="fut-chead"><h2 class="section-title">Trade agents</h2><span class="section-note" id="fut-svc"><i class="fut-dotl off"></i>checking the TradingAgents service…</span></div>
+    <div class="fut-cbody">
+      <div id="fut-runs">
+        {% if p.runs %}
+          {% for r in p.runs[:1] %}
+          <div class="fut-lat">
+            <span class="fut-fl">Latest run · {{ (r.trade_date or r.started_at)|flabel }}</span>
+            <div class="fut-rate">{% if r.rating %}{{ r.rating }}{% else %}{{ r.status or 'started' }}{% endif %} <span class="badge neutral">{{ 'Claude session' if r.source == 'fno-4agent' else 'service' }}</span></div>
+            {% if r.summary %}<p class="fut-p">{{ r.summary }}</p>{% endif %}
+          </div>
+          {% endfor %}
+        {% else %}<p class="fut-p">No agent run is recorded for {{ p.symbol }} yet.</p>{% endif %}
+      </div>
+      <form class="fut-runform" id="fut-run-form" data-symbol="{{ p.symbol }}" data-date="{{ p.last }}">
+        <span class="fut-fl">Run again, dated {{ p.last|flabel }}</span>
+        <div class="fut-checks" id="fut-an-checks"><span class="fut-mut">loading analysts…</span></div>
+        <div class="fut-fields">
+          <label>Depth<select class="form-input" id="fut-depth"><option value="1">Shallow · 1 debate round</option><option value="3">Medium · 3 rounds</option><option value="5">Deep · 5 rounds</option></select></label>
+          <label>Provider<select class="form-input" id="fut-provider"></select></label>
+          <label>Quick model<select class="form-input" id="fut-quick"></select></label>
+          <label>Deep model<select class="form-input" id="fut-deep"></select></label>
+        </div>
+        <div class="inline-controls">
+          <button type="submit" class="btn btn-primary" id="fut-run-btn" disabled>Run trade agents</button>
+          <button type="button" class="btn" id="fut-copy" data-text="/fno-4agent {{ p.symbol }}">Copy /fno-4agent {{ p.symbol }}</button>
+          <span class="rule-msg" id="fut-run-msg" role="status"></span>
+        </div>
+        <p class="fut-fn">The button starts the TradingAgents service on this Mac and uses your model credits; its progress shows in the Trading agents tab, and the rating lands here and on the list. The service's market analyst reads Yahoo prices, not the NSE tape on this page. The copied command is the longer run: four analysts with this NSE tape, the debate, and the futures-skill check, done in a Claude session.</p>
+      </form>
+      {% if p.runs|length > 1 %}
+      <h3 class="fut-gl">Earlier runs</h3>
+      {% for r in p.runs[1:] %}<div class="fut-kk"><span class="badge neutral">{{ r.rating or r.status or '—' }}</span><div><span class="t">{{ (r.trade_date or r.started_at)|flabel }}</span><span class="d">{{ 'Claude session' if r.source == 'fno-4agent' else 'TradingAgents service' }}</span></div></div>{% endfor %}
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<div class="fut-grid2">
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">Price against the plan</h2><span class="section-note">last {{ D.n - D.win0 }} sessions</span></div>
+    <div class="fut-cbody">
+      {% if p.plan_chart %}
+        <figure class="fut-fig"><figcaption>Each bar is one day: left tick open, right tick close, line is the range. Green closed above the previous close, red below. Dashed lines are the plan's levels; the pale band spans the buy levels.</figcaption>{{ p.plan_chart|safe }}</figure>
+      {% endif %}
+      <p class="fut-fn">{% if p.trend.stage %}<b>Stage {{ p.trend.stage }}.</b> The close is {{ ((D.c[-1] / p.trend.wma30 - 1) * 100)|fsg(1) }}% from the 30-week average ({{ '{:,.2f}'.format(p.trend.wma30) }}, {{ p.trend.wma30_slope|fsg(1) }}% in five weeks){% if p.trend.mrs is not none %}; Mansfield strength {{ p.trend.mrs|fsg(1) }}{% endif %}.{% endif %}
+        Every line and indicator on the Data tab is tracked day by day.</p>
+    </div>
+  </section>
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">Price ladder</h2><span class="section-note">distance from the last close {{ '{:,.2f}'.format(D.c[-1]) }}</span></div>
+    <div class="fut-cbody">
+      <div class="fut-lad">
+        {% for x in p.ladder %}
+        <div class="row {{ 'now' if x.kind == 'now' }}"><span class="pr">{{ '{:,.2f}'.format(x.price) }}</span><span>{{ x.label }}</span><span class="dc {{ x.dist|ftone }}">{% if x.kind != 'now' %}{{ x.dist|fsg(1) }}%{% endif %}</span><span class="tg">{{ x.kind if x.kind != 'now' else '' }}</span></div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="fut-grid2">
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">Futures contracts and gates</h2><span class="section-note">NSE {{ p.last|flabel }} files</span></div>
+    <div class="fut-cbody">
+      <div class="table-wrap fut-inner"><table class="data fut-table">
+        <thead><tr><th>Contract</th><th>Expires</th><th class="r">Days</th><th class="r">Lot</th><th class="r">Share of OI</th><th class="r">Close</th><th class="r">Basis</th></tr></thead>
+        <tbody>{% for c in p.contracts %}<tr><td class="b">{{ c.name }}</td><td>{{ c.exp_label }}</td><td class="r">{{ c.days }}</td><td class="r">{{ D.lot }}</td><td class="r">{{ c.share|fnum(1) }}{{ '%' if c.share is not none }}</td><td class="r">{{ c.close|fnum }}</td><td class="r">{{ c.basis|fsg(2) }}%</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <ul class="fut-bul">
+        {% if p.window_flow %}<li><b>Window flow:</b> {{ p.window_flow }}. Futures volume ran {{ S.futvol_ratio|fnum(2) }}× the {{ D.base.n }} sessions before.</li>{% endif %}
+        {% if p.rolls %}<li><b>Rollover:</b> {% for n, exp, r in p.rolls %}{{ '%.1f'|format(r) }}% at the {{ exp|fshort }} expiry{{ ', ' if not loop.last }}{% endfor %} (the share of open interest already in later months at the expiry-day close).</li>{% endif %}
+        <li><b>Limits:</b> position limit (MWPL) {{ (p.gates_raw.mwpl|fnum(1) ~ '%') if p.gates_raw.mwpl is not none else 'not stored yet' }}; ban risk starts near 90%. {{ 'In the ban.' if p.gates_raw.banned else ('Not on the ban list.' if p.gates_raw.ban_known else '') }}</li>
+        <li><b>Open interest:</b> {{ '{:,.0f}'.format(D.oi_all[-1]) }} lots at the {{ p.last|fshort }} close{% if S.oi_chg_pct is not none %}, {{ S.oi_chg_pct|fsg(1) }}% over {{ S.window }} sessions ({{ '{:,.0f}'.format(S.oi_start) }} at the start){% endif %}.</li>
+      </ul>
+    </div>
+  </section>
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">Who owns it: quarterly stakes</h2><span class="section-note">background only, not this week's flow</span></div>
+    <div class="fut-cbody">
+      {% if p.stakes and p.stakes.rows %}
+      <div class="table-wrap fut-inner"><table class="data fut-table">
+        <thead><tr><th>Holder</th><th class="r">{{ p.stakes.periods[0]|flabel(true) }}</th><th class="r">1 qtr</th><th class="r">4 qtrs</th><th class="r">{{ p.stakes.rows[0].spans if p.stakes.rows[0].spans < 8 else 8 }} qtrs</th><th class="r">Range</th><th>Path, oldest first</th></tr></thead>
+        <tbody>{% for r in p.stakes.rows %}<tr><td>{{ r.name }}</td><td class="r">{{ '%.2f'|format(r.now) }}%</td><td class="r {{ r.d1|ftone }}">{{ r.d1|fsg(2) }}</td><td class="r {{ r.d4|ftone }}">{{ r.d4|fsg(2) }}</td><td class="r {{ r.d8|ftone }}">{{ r.d8|fsg(2) }}</td><td class="r">{{ '%.1f'|format(r.lo) }}–{{ '%.1f'|format(r.hi) }}%</td><td class="fut-mut">{{ r.path|map('round', 1)|join(' · ') }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="fut-fn">Changes are in percentage points of the company's shares over 1 and 4 quarters and over the whole path on file (up to 8 quarters), from the shareholding filings Tenetfolio already holds. The latest quarter on file ends {{ p.stakes.latest|flabel(true) }}; companies file about three weeks after a quarter ends, and these are the only stock-level FII and DII figures. They show who owns the stock, not this week's buying, and are not in the score.</p>
+      {% else %}<p class="stub">No shareholding filings on file for {{ p.symbol }}.</p>{% endif %}
+    </div>
+  </section>
+</div>
+
+<div class="fut-grid2">
+  <section class="card fut-card">
+    <div class="fut-chead"><h2 class="section-title">Named deals and dates</h2><span class="section-note">bulk and block deals kept for 120 days</span></div>
+    <div class="fut-cbody">
+      {% if p.deals %}
+        <div class="table-wrap fut-inner"><table class="data fut-table">
+          <thead><tr><th>Date</th><th>Client</th><th>Who</th><th>Side</th><th class="r">Shares</th><th class="r">Price</th><th class="r">₹ cr</th><th>Kind</th></tr></thead>
+          <tbody>{% for d in p.deals %}<tr><td>{{ d.date|fshort }}</td><td>{{ d.client }}</td><td>{{ d.who }}{{ ' · round trip' if d.round_trip }}</td><td class="{{ 'pos' if d.side|upper == 'BUY' else 'neg' }}">{{ d.side|title }}</td><td class="r">{{ '{:,}'.format(d.qty) }}</td><td class="r">{{ d.price|fnum }}</td><td class="r">{{ ((d.qty * (d.price or 0)) / 10000000)|fnum(1) }}</td><td>{{ d.kind|title }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+      {% else %}<p class="stub">No bulk or block deals stored for {{ p.symbol }} in the last 120 days.</p>{% endif %}
+      <div class="fut-events">
+        {% for e in p.events %}<div class="fut-ev"><b>{{ e.label }}</b><span class="fut-evk"></span><span>{{ e.text }}</span></div>{% else %}<p class="stub">Nothing on the calendar for this stock.</p>{% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card fut-card" id="log">
+    <div class="fut-chead"><h2 class="section-title">Position log</h2><span class="section-note">you enter fills by hand · this page never places orders</span></div>
+    <div class="fut-cbody">
+      {% if p.position %}
+        <p class="fut-p"><b>{{ p.position.lots }}</b> lot{{ 's' if p.position.lots != 1 }} held at an average <b>{{ '{:,.2f}'.format(p.position.avg) }}</b>. At the last close {{ '{:,.2f}'.format(D.c[-1]) }} that is <b class="{{ p.position.pnl|ftone }}">{{ p.position.pnl|finr }}</b> ({{ p.position.pct|fsg(1) }}%).</p>
+      {% else %}<p class="fut-p">No open lots. After you place a trade yourself, add it here and the list shows lots and average price.</p>{% endif %}
+      {% if p.fills %}
+      <div class="table-wrap fut-inner"><table class="data fut-table">
+        <thead><tr><th>Date</th><th>Kind</th><th class="r">Lots</th><th class="r">Price</th><th>Contract</th><th>Note</th><th></th></tr></thead>
+        <tbody>{% for f in p.fills %}<tr><td>{{ f.date|fshort }}</td><td>{{ f.kind }}</td><td class="r">{{ f.lots or '' }}</td><td class="r">{{ f.price|fnum if f.price else '' }}</td><td>{{ f.contract or '' }}</td><td>{{ f.note or '' }}</td>
+          <td><form method="post" action="/admin/futures/fill/{{ f.id }}/delete" class="fut-inline" onsubmit="return confirm('Remove this entry?')"><button class="btn btn-sm btn-ghost" type="submit">Remove</button></form></td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% endif %}
+      <form method="post" action="/admin/futures/{{ p.symbol }}/fill" class="fut-form fut-fillform">
+        <label>Date<input class="form-input" type="date" name="date" value="{{ p.last }}" required></label>
+        <label>Kind<select class="form-input" name="kind"><option value="buy">Buy</option><option value="sell">Sell</option><option value="note">Note</option></select></label>
+        <label>Lots<input class="form-input" name="lots" inputmode="numeric" placeholder="1"></label>
+        <label>Price<input class="form-input" name="price" inputmode="decimal" placeholder="903.00"></label>
+        <label>Contract<input class="form-input" name="contract" maxlength="20" placeholder="Nov"></label>
+        <label class="wide">Note<input class="form-input" name="note" maxlength="300" placeholder="Filled the first limit"></label>
+        <div class="wide"><button class="btn" type="submit">Add to log</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<section class="card fut-card" id="notes">
+  <div class="fut-chead"><h2 class="section-title">Notes and tracking</h2><span class="section-note">kept in data/futures.db on this Mac</span></div>
+  <div class="fut-cbody fut-track">
+    <form method="post" action="/admin/futures/{{ p.symbol }}/note" class="fut-form">
+      <label class="wide">Notes<textarea class="form-input" name="note" rows="3" placeholder="Why this stock, what would change your mind">{{ p.tracked.note if p.tracked and p.tracked.note else '' }}</textarea></label>
+      <div class="wide"><button class="btn" type="submit">Save note</button></div>
+    </form>
+    <div class="fut-ctl">
+      <form method="post" action="/admin/futures/{{ p.symbol }}/bucket" class="fut-mini">
+        <label>Group<select class="form-input" name="bucket">{% for k, lab in (('watching', 'Watching'), ('planned', 'Planned'), ('open', 'Open')) %}<option value="{{ k }}" {{ 'selected' if p.bucket == k }}>{{ lab }}</option>{% endfor %}</select></label>
+        <button class="btn btn-sm" type="submit">{{ 'Move' if p.tracked else 'Track' }}</button>
+      </form>
+      <form method="post" action="/admin/futures/{{ p.symbol }}/sector-index" class="fut-mini">
+        <label>Sector index<select class="form-input" name="index"><option value="">None</option>{% for n in p.index_names %}<option value="{{ n }}" {{ 'selected' if n == p.sector_index }}>{{ n }}</option>{% endfor %}</select></label>
+        <button class="btn btn-sm" type="submit">Set</button>
+      </form>
+      {% if p.tracked %}<form method="post" action="/admin/futures/{{ p.symbol }}/untrack" class="fut-mini" onsubmit="return confirm('Stop tracking {{ p.symbol }}? Its stored days stay.')"><button class="btn btn-sm btn-ghost" type="submit">Stop tracking</button></form>{% endif %}
+    </div>
+  </div>
+</section>

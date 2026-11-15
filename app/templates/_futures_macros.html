@@ -1,0 +1,43 @@
+{# Small pieces shared by the Futures tracker's list, stock page and day page. #}
+
+{% macro dt(cls) -%}
+  {%- if cls -%}<span class="fut-dt {{ cls|lower }}" title="{{ cls|fname }}">{{ cls }}</span>{%- else -%}<span class="fut-dt none">—</span>{%- endif -%}
+{%- endmacro %}
+
+{# six small squares, one per check: filled green for +1, red for -1, empty for 0 #}
+{% macro pips(parts) -%}
+  <span class="fut-pips" role="img" aria-label="Six checks: {% for v in parts %}{{ '%+d'|format(v) if v else '0' }}{{ ', ' if not loop.last }}{% endfor %}">
+    {%- for v in parts %}<i class="{{ 'p' if v > 0 else 'n' if v < 0 else 'z' }}"></i>{% endfor -%}
+  </span>
+{%- endmacro %}
+
+{% macro strip(cells, label) -%}
+  <span class="fut-strip" role="img" aria-label="{{ label }}">{% for bg, tip in cells %}<i style="background: {{ bg }}" title="{{ tip }}"></i>{% endfor %}</span>
+{%- endmacro %}
+
+{% macro tile(t) -%}
+  <div class="kpi fut-tile">
+    <span class="kpi-label">{{ t.label }}</span>
+    <b class="kpi-value {{ t.tone or '' }}">{{ t.value }}</b>
+    {% if t.pips %}{{ pips(t.pips) }}{% endif %}
+    {% if t.sub %}<span class="fut-ks">{{ t.sub }}</span>{% endif %}
+    {% if t.detail %}<span class="fut-kd">{{ t.detail }}</span>{% endif %}
+  </div>
+{%- endmacro %}
+
+{% macro legend(items) -%}
+  <div class="fut-lg">
+    {%- for g in items %}
+      {%- if g.con is defined -%}
+        {# a contract the reader can tap to show or hide on the chart (futures.js stacks the bars again) #}
+        <button type="button" class="fut-lgi fut-lgt{{ '' if g.on else ' off' }}" data-con="{{ g.con }}" aria-pressed="{{ 'true' if g.on else 'false' }}" title="Tap to show or hide {{ g.con }}"><i class="fut-sw {{ g.kind }} k-{{ g.cls }}" style="--op: {{ g.op if g.op is defined else 1 }};"></i>{{ g.text }}</button>
+      {%- else -%}
+        <span class="fut-lgi"><i class="fut-sw {{ g.kind }} k-{{ g.cls }}" style="--op: {{ g.op if g.op is defined else 1 }};{% if g.dash %} border-top-style: {{ 'dotted' if g.dash.startswith('1') else 'dashed' }};{% endif %}"></i>{{ g.text }}</span>
+      {%- endif -%}
+    {% endfor -%}
+  </div>
+{%- endmacro %}
+
+{% macro disclaimer() -%}
+  <p class="fut-disc">Not SEBI-registered advice. Futures are leveraged, and SEBI's study found 93% of individual F&amp;O traders lost money.</p>
+{%- endmacro %}

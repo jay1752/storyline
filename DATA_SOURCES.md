@@ -140,11 +140,17 @@ Tracked positions, anchors, snapshots, rules overrides, profile, community posts
 
 `stock_metrics` (market.db) holds one row per stock with fundamentals (11,047): the number behind each Investment rule plus P/E, 3-year sales CAGR, 3-year average ROCE, dividend payout and cash conversion. It is computed by `app.discovery.build_metrics()` with the same `evaluate_framework` the story page uses (verified identical on 400 stocks, default and custom thresholds), takes about 30 seconds, and rebuilds itself in the background when older than 3 days. The Analytics landing screens ("Passes your rules", Steady compounders, Fast growers, Debt-free, Cash-rich, Dividend payers, Big and stable, Cheap vs own history) judge these numbers against the signed-in user's own thresholds at request time.
 
+### 3.10 Futures tracker (local only, `data/futures.db`)
+
+A separate SQLite file and a raw-file folder (`data/futures/raw/`), never in market.db and never deployed. Written only when `FUTURES_TRACKER=1` (off on the VM; ignored when `COOKIE_SECURE=true`). Source: NSE's free end-of-day files, kept as NSE reports them (open interest in shares, prices unadjusted): the cash bhavcopy (`sec_bhavdata_full`: price, volume, delivered quantity, every EQ stock), the F&O bhavcopy (stock futures, one row per contract per day), all-index closes (Nifty 50, India VIX, sector indices), participant-wise open interest, position limits (`combineoi`), the F&O ban list, the holiday master and event calendar; plus per tracked stock its corporate announcements and actions and 120 days of bulk and block deals (the market-wide deals snapshot is kept each pull), and FII/DII cash flows from TapeTide's monthly reports. Tables: `session`, `cash_day`, `fut_day`, `fut_agg` (all-month OI, fresh OI and day type per stock and day), `index_day`, `market_day` (flows, participants, F&O breadth), `mwpl_day`, `ban_day`, `event`, `deal`, `calendar`, and the user's own `tracked`, `plan`, `fill`, `agent_run`, `setting`. Long price history for indicators (50/200-day averages, weekly stage) is read from `price_history` and `index_prices` in market.db; the tracker's own NSE bars replace those for the days it holds. Quarterly FII/DII/promoter stakes shown as background come from `quarterly_data`. Code: `app/futures/`, routes `app/routes/futures.py`, checks `scripts/tests/futures_check.py`.
+
 ---
 
 ## 4. Refresh
 
 **Scheduled in-app** (`app/scheduler.py`, times editable in Admin → Scheduled jobs): India prices, US prices, results calendar 07:00 IST, Community briefing 07:30 IST, daily stock analysis 08:30 IST, post-results refresh 21:30 IST, hourly USD/INR.
+
+**Futures tracker pull** (local only, `futures_daily`, 19:30 IST on weekdays, plus a Pull button on the Futures tracker tab): fetches the NSE files for every missing session of the last 35 trading days, stores them, then refreshes FII/DII flows, board meetings and each tracked stock's filings and deals, and copies the stored sessions into `hist_day` and `mkt_hist` (the long history behind the own-percentile readings: `hist_day` is backfilled from Nov 2022 by a one-off importer from compact NSE histories, `mkt_hist` adds Nifty and VIX from Yahoo and NSE, FII/DII cash from TapeTide's monthly reports and FII positions from the participant files). It fails (and the scheduler retries after 2 hours) while NSE has not yet published the expected session.
 
 **Results calendar and post-results refresh** (two daily jobs, no manual step):
 

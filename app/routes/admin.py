@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
+from app import futures
 from app.db import get_market_conn, get_users_conn
 from app.ingestion.runner import SOURCES, TARGETS, enqueue_community_briefing, enqueue_ingestion, enqueue_insights
 from app import scheduler as sched
@@ -78,6 +79,8 @@ def _fetch_runs(conn, q: Optional[str] = None, cap: int = 25):
 
 
 TABS = [("ingestion", "Data ingestion"), ("users", "Users"), ("rules", "Platform rules"), ("agents", "Trading agents")]
+if futures.enabled():   # local-only tab (app/futures): never on the deployed app
+    TABS.append(("futures", "Futures tracker"))
 
 
 @router.get("/admin", response_class=HTMLResponse)

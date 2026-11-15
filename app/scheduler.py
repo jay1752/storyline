@@ -63,6 +63,15 @@ JOBS = {
 }
 
 
+from app import futures as _futures
+
+if _futures.enabled():   # local-only job: NSE's files for the futures tracker land about 7 pm IST
+    JOBS["futures_daily"] = {
+        "label": "Futures tracker pull", "source": "futures_tracker", "hm": 19 * 60 + 30, "days": (0, 1, 2, 3, 4),
+        "desc": "Local only. Downloads the day's NSE cash and F&O files, participant positions, ban list and position limits, FII/DII cash flows, filings and deals for the Futures tracker tab. Needs this Mac awake after about 19:00 IST; catches up over missed days by itself.",
+    }
+
+
 def hm_text(hm: int) -> str:
     return f"{hm // 60:02d}:{hm % 60:02d}"
 
@@ -294,7 +303,9 @@ def _tick_prices() -> None:
     from app.ingestion.runner import enqueue_ingestion
 
     now = datetime.now(IST)
-    for key in ("daily_prices_in", "daily_prices_us", "daily_prices_us_held", "results_calendar", "results_refresh"):
+    for key in ("daily_prices_in", "daily_prices_us", "daily_prices_us_held", "results_calendar", "results_refresh", "futures_daily"):
+        if key not in JOBS:   # futures_daily exists only on a machine that enabled the futures tracker
+            continue
         if not _due(key, now):
             continue
         cfg = job_config(key)

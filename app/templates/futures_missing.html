@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Futures tracker · Tenetfolio{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="/static/css/futures.css?v={{ asset_version('css/futures.css') }}">
+<div class="fut">
+  <header class="page-head"><div class="page-head-main">
+    <span class="eyebrow">System · platform admin · <a href="/admin?tab=futures">Futures tracker</a></span>
+    <h1 class="page-title">{{ symbol }}{% if day %} · {{ day }}{% endif %}</h1>
+    <p class="page-sub">{% if day %}No stored data for {{ symbol }} on {{ day }}. Open the stock to see the days that are stored.{% else %}No stored data for {{ symbol }}. Only stocks with futures are tracked, and the first pull has to have run. Check the symbol, or press “Pull latest NSE files” on the list.{% endif %}</p>
+  </div><div class="page-actions">{% if day %}<a class="btn btn-primary" href="/admin/futures/{{ symbol }}">Back to {{ symbol }}</a>{% endif %}<a class="btn" href="/admin?tab=futures">Back to the list</a></div></header>
+</div>
+{% endblock %}
