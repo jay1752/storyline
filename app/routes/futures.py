@@ -46,7 +46,7 @@ def _back(symbol: str, tab: str = "plan", anchor: str = "") -> RedirectResponse:
 
 # ------------------------------------------------------------------------------------------------------------------------ pages
 @router.get("/admin/tab/futures", response_class=HTMLResponse)
-def tab(request: Request, scope: str = "tracked", q: str = Query("", max_length=40), sort: str = "score"):
+def tab(request: Request, scope: str = "buy", q: str = Query("", max_length=40), sort: str = "score"):
     with store.connect() as conn:
         v = views.list_page(conn, scope, q, sort)
     return templates.TemplateResponse("_admin_tab_futures.html", {"request": request, "v": v})

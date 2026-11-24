@@ -194,7 +194,9 @@ def expected_last_session(holidays: set[str], now: datetime | None = None) -> da
 
 
 def tracked_symbols(conn) -> set[str]:
-    return {r["symbol"] for r in conn.execute("SELECT symbol FROM tracked")}
+    """The stocks whose filings and deals are read on each pull: every Open, Planned and Watching stock (the groups are worked out, see buckets.py)."""
+    from app.futures import buckets
+    return set(buckets.classify(conn))
 
 
 def run(progress=None, sessions: int = DEFAULT_SESSIONS, client: nse.Client | None = None, corp: bool = True) -> int:
@@ -295,6 +297,12 @@ def run(progress=None, sessions: int = DEFAULT_SESSIONS, client: nse.Client | No
                     tick(refresh_symbol(conn, client, s))
                 except Exception as e:  # noqa: BLE001
                     warnings.append(f"{s}: filings/deals {e}")
+
+        try:      # which stocks are Buy plans, Potential, Watching and Open today (the price watch reads this file)
+            from app.futures import buckets
+            buckets.write_groups(conn)
+        except Exception as e:  # noqa: BLE001
+            warnings.append(f"plan groups: {e}")
 
         try:      # the long history behind the own-percentile readings grows with every pull
             history.sync(conn, stored_sessions(conn)[-sessions:])

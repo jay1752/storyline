@@ -237,3 +237,13 @@ tr.fut-sum td { border-top: 2px solid var(--border-strong); }
   .fut-kr { grid-template-columns: 1fr; gap: 0.1rem; } .fut-kr .v { text-align: left; }
   .fut-ev { grid-template-columns: 1fr; gap: 0.1rem; }
 }
+
+/* the open-positions card at the head of the list */
+.fut-pos { margin: 0 0 var(--space-4, 1rem); }
+.fut-posgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-3, .75rem); padding: var(--space-3, .75rem); }
+.fut-posc { border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: var(--radius, 10px); padding: var(--space-3, .75rem); display: grid; gap: .25rem; }
+.fut-posh { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
+.fut-posv b { font-size: 1.5rem; }
+.fut-posr { font-weight: 600; }
+.fut-posl { display: grid; gap: .1rem; font-size: .875rem; }
+.fut-posx { font-size: .8125rem; }

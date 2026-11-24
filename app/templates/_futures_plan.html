@@ -197,22 +197,17 @@
 </div>
 
 <section class="card fut-card" id="notes">
-  <div class="fut-chead"><h2 class="section-title">Notes and tracking</h2><span class="section-note">kept in data/futures.db on this Mac</span></div>
+  <div class="fut-chead"><h2 class="section-title">Notes</h2><span class="section-note">kept in data/futures.db on this Mac</span></div>
   <div class="fut-cbody fut-track">
     <form method="post" action="/admin/futures/{{ p.symbol }}/note" class="fut-form">
       <label class="wide">Notes<textarea class="form-input" name="note" rows="3" placeholder="Why this stock, what would change your mind">{{ p.tracked.note if p.tracked and p.tracked.note else '' }}</textarea></label>
       <div class="wide"><button class="btn" type="submit">Save note</button></div>
     </form>
     <div class="fut-ctl">
-      <form method="post" action="/admin/futures/{{ p.symbol }}/bucket" class="fut-mini">
-        <label>Group<select class="form-input" name="bucket">{% for k, lab in (('watching', 'Watching'), ('planned', 'Planned'), ('open', 'Open')) %}<option value="{{ k }}" {{ 'selected' if p.bucket == k }}>{{ lab }}</option>{% endfor %}</select></label>
-        <button class="btn btn-sm" type="submit">{{ 'Move' if p.tracked else 'Track' }}</button>
-      </form>
       <form method="post" action="/admin/futures/{{ p.symbol }}/sector-index" class="fut-mini">
         <label>Sector index<select class="form-input" name="index"><option value="">None</option>{% for n in p.index_names %}<option value="{{ n }}" {{ 'selected' if n == p.sector_index }}>{{ n }}</option>{% endfor %}</select></label>
         <button class="btn btn-sm" type="submit">Set</button>
       </form>
-      {% if p.tracked %}<form method="post" action="/admin/futures/{{ p.symbol }}/untrack" class="fut-mini" onsubmit="return confirm('Stop tracking {{ p.symbol }}? Its stored days stay.')"><button class="btn btn-sm btn-ghost" type="submit">Stop tracking</button></form>{% endif %}
     </div>
   </div>
 </section>

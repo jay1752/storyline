@@ -9,22 +9,10 @@
       <span class="section-note">Daily NSE data kept for every F&amp;O stock · runs on this Mac only, never on tenetfolio.com</span>
     </div>
     <div class="inline-controls">
-      <button type="button" class="btn" id="fut-add-toggle" aria-expanded="false" aria-controls="fut-add">Add stock</button>
       <button type="button" class="btn btn-primary" id="fut-pull">Pull latest NSE files</button>
     </div>
   </div>
 
-  <form class="fut-add" id="fut-add" method="post" action="/admin/futures/track" hidden autocomplete="off">
-    <div class="fut-combo">
-      <input class="form-input" id="fut-add-q" name="symbol" placeholder="Search an F&amp;O stock: symbol or company" required maxlength="20" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="fut-add-list">
-      <ul class="fut-suggest" id="fut-add-list" role="listbox" hidden></ul>
-    </div>
-    <select class="form-input" name="bucket" aria-label="Group">
-      <option value="watching">Watching</option><option value="planned">Planned</option><option value="open">Open</option>
-    </select>
-    <button class="btn btn-primary" type="submit">Track</button>
-    <span class="rule-msg">Only stocks with futures can be tracked. Filings and deals are read from NSE when you add it.</span>
-  </form>
 
   <div class="fut-status" id="fut-status" role="status">
     {% set st = v.status %}
@@ -100,7 +88,7 @@
 
   <div class="fut-filters">
     <nav class="fut-seg" aria-label="Which stocks">
-      {% for key, label in [('tracked','Tracked'),('planned','Planned'),('watching','Watching'),('open','Open'),('all','All F&O')] %}
+      {% for key, label in [('buy','Buy plans'),('potential','Potential'),('watching','Watching'),('open','Open'),('all','Tracked')] %}
       <a href="#" hx-get="/admin/tab/futures?scope={{ key }}&sort={{ v.sort }}" hx-target="#admin-tab" hx-swap="innerHTML" class="{{ 'on' if v.scope == key }}">{{ label }} <i>{{ v.counts[key] }}</i></a>
       {% endfor %}
     </nav>
@@ -116,6 +104,33 @@
       </select>
     </form>
   </div>
+
+  {% if v.scope == 'open' %}
+  <section class="fut-pos card" id="fut-pos" aria-label="Open positions">
+    <div class="fut-chead"><h2 class="section-title">Your open positions</h2>
+      <span class="section-note">{% if v.watch and v.watch.today %}price watch last checked {{ v.watch.label }} IST ({{ v.watch.age_min }} min ago){% elif v.watch %}price watch last ran on an earlier day{% else %}price watch has not run yet{% endif %} · it checks the plans' levels every 15 minutes while NSE is open</span></div>
+    {% if v.held %}
+    <div class="fut-posgrid">
+      {% for h in v.held %}
+      <div class="fut-posc">
+        <div class="fut-posh"><a href="/admin/futures/{{ h.symbol }}?tab=plan"><b>{{ h.symbol }}</b></a> <span class="fut-mut">{{ h.contract }}, expires {{ h.expiry_label }} ({{ h.days_left }} days)</span>
+          <span class="badge {{ h.plan_status[1] if h.plan_status[1] != 'dash' else 'neutral' }}">{{ h.plan_status[0] }}</span></div>
+        <div class="fut-posl"><span>Bought {{ h.entry_label }} · {{ h.lots }} lot{{ 's' if h.lots != 1 }} ({{ h.lots * h.lot }} shares) at {{ '{:,.2f}'.format(h.avg) }} · held {{ h.held_days }} session{{ 's' if h.held_days != 1 }}</span></div>
+        <div class="fut-posv"><b>{{ '{:,.2f}'.format(h.price) }}</b> <span class="fut-mut">{{ h.contract }} close, {{ h.price_date }}{% if h.day_chg is not none %} ({{ h.day_chg|fsg(1) }}% on the day){% endif %}</span></div>
+        <div class="fut-posr {{ h.pnl|ftone }}">{{ h.pnl|finr }} ({{ h.pnl_pct|fsg(1) }}%) on the futures close</div>
+        {% if h.live is not none %}<div class="fut-posl"><span>Spot now {{ '{:,.2f}'.format(h.live) }} ({{ h.live_label }}){% if h.est is not none %} → estimated future {{ '{:,.2f}'.format(h.est) }} (spot plus the last basis), estimated result {{ h.est_pnl|finr }}{% endif %}</span></div>{% endif %}
+        <div class="fut-posl">
+          <span>Open interest {{ '{:,.0f}'.format(h.oi_lots) }} lots{% if h.oi_chg_day is not none %}, {{ h.oi_chg_day|fsg(0) }} on the day{% endif %}{% if h.oi_since is not none %}, {{ h.oi_since|fsg(0) }}% since your entry day ({{ '{:,.0f}'.format(h.oi_at_entry) }} lots){% endif %}{% if h.day_type %} · last day: {{ h.day_type|lower }}{% endif %}</span>
+          {% if h.stop %}<span>Stop {{ '{:,.2f}'.format(h.stop) }}: {{ h.stop_pct|fsg(1) }}% away{% if h.stop_loss %}, a lot loses about {{ h.stop_loss|finr }} from your average{% endif %}</span>{% endif %}
+          {% if h.target %}<span>Next target {{ '{:,.2f}'.format(h.target) }}: {{ h.target_pct|fsg(1) }}% away</span>{% endif %}
+        </div>
+        {% if h.exits %}<div class="fut-posx fut-mut">{{ h.exits }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}<p class="stub">No open positions. Log a buy fill on a stock's Plan and agents tab and it shows here, with a live price while the market is open.</p>{% endif %}
+  </section>
+  {% endif %}
 
   <div class="fut-legend">
     <span>Last 10 sessions, oldest on the left. Five strips, top to bottom: price move (green up, red down); cash volume vs normal; delivered shares vs normal (green on up days, red on down days); fresh futures OI day type; futures volume vs normal. Darker is more.</span>
@@ -180,7 +195,7 @@
             {% if r.year_pct is not none %}<span class="fut-mut fut-nw" title="Delivered shares of the last 10 sessions against this stock's 10-day averages over the past year">delivery {{ r.year_pct|ford }} pct of its year</span>{% endif %}
             {% else %}<span class="fut-mut">needs 10 + 10 sessions</span>{% endif %}
           </td>
-          <td>{% if r.stage %}<span class="fut-stage s{{ r.stage[0] }}" title="Weinstein stage {{ r.stage }}: the 30-week average moved {{ r.stage_slope|fsg(1) }}% in 5 weeks{% if r.stage_mrs is not none %}; strength against Nifty {{ r.stage_mrs|fsg(1) }}{% endif %}">{{ r.stage }}</span>{% elif r.tracked %}<span class="fut-mut">—</span>{% else %}<span class="fut-mut" title="Stage is worked out for tracked stocks">·</span>{% endif %}</td>
+          <td>{% if r.stage %}<span class="fut-stage s{{ r.stage[0] }}" title="Weinstein stage {{ r.stage }}: the 30-week average moved {{ r.stage_slope|fsg(1) }}% in 5 weeks{% if r.stage_mrs is not none %}; strength against Nifty {{ r.stage_mrs|fsg(1) }}{% endif %}">{{ r.stage }}</span>{% elif r.tracked %}<span class="fut-mut">—</span>{% else %}<span class="fut-mut" title="Stage is worked out for stocks in Buy plans, Potential, Watching and Open">·</span>{% endif %}</td>
           <td class="fut-c-fut">
             <span>OI {{ (r.oi_chg|fsg(1) ~ '%') if r.oi_chg is not none else '—' }}</span>
             <span>basis {{ (r.basis|fsg(2) ~ '%') if r.basis is not none else '—' }}</span>
@@ -195,7 +210,7 @@
                 {% if r.risk %}{% if r.triggers_n %} · {% endif %}1 lot risks {{ r.risk.min|finr }}{% if r.risk.max != r.risk.min %}–{{ r.risk.max|finr }}{% endif %}{% endif %}
               </span>
             {% else %}
-              <form method="post" action="/admin/futures/track" class="fut-inline"><input type="hidden" name="symbol" value="{{ r.symbol }}"><button class="btn btn-sm" type="submit">Track</button></form>
+              <span class="fut-mut">No group</span>
             {% endif %}
           </td>
           <td class="fut-c-ag">
@@ -212,9 +227,6 @@
       {% endfor %}
     </table>
   </div>
-  {% if v.scope != 'all' and not v.counts.tracked %}
-  <p class="prose">Nothing is tracked yet. Use <b>Add stock</b>, or open <i>All F&amp;O</i>, sorted by money-flow score, and press Track on a name.</p>
-  {% endif %}
 
   <div class="card fut-how">
     <div class="card-body">

@@ -523,14 +523,14 @@ app.mount("/static", StaticFiles(directory=str(Path(__file__).resolve().parents[
 app.include_router(froutes.router)
 os.chdir(Path(__file__).resolve().parents[2])      # templates are found relative to the repo root
 cl = TestClient(app, follow_redirects=False)
-check("track a stock, then it appears in the list", cl.post("/admin/futures/track", data={"symbol": "AAA", "bucket": "planned"}).status_code == 303 and "AAA" in cl.get("/admin/tab/futures").text)
+check("track a stock, then it appears in the list", cl.post("/admin/futures/track", data={"symbol": "AAA", "bucket": "planned"}).status_code == 303 and "AAA" in cl.get("/admin/tab/futures?scope=all").text)
 check("only F&O stocks can be tracked", cl.post("/admin/futures/track", data={"symbol": "ZZZ"}).status_code == 400)
 check("the Data tab renders with charts and tables", (lambda t: "fut-svg" in t and "Cash market, day by day" in t and "AAA" in t)(cl.get("/admin/futures/AAA").text))
 check("the Plan tab renders", cl.get("/admin/futures/AAA?tab=plan").status_code == 200)
 check("the Data tab shows which rule scored each check, the year's yardstick and the market percentiles", (lambda t: "own history" in t and "percentile" in t and "Old fixed rules" not in t.split("six checks")[0])(cl.get("/admin/futures/AAA").text))
 check("the Delivery % panel draws the stock's own year (median and 10th-90th band) beside the 20-session normal and says where the last day and the window rank",
       (lambda t: "its year&#39;s median" in t.replace("&#x27;", "&#39;") and "10th–90th percentile" in t and "pct of its days" in t and "pct of its year" in t)(cl.get("/admin/futures/AAA").text))
-check("the list shows the stock's delivery percentile of its year and the KPI percentiles", (lambda t: "of its year" in t and "percentile" in t)(cl.get("/admin/tab/futures").text))
+check("the list shows the stock's delivery percentile of its year and the KPI percentiles", (lambda t: "of its year" in t and "percentile" in t)(cl.get("/admin/tab/futures?scope=all").text))
 check("the list offers Sort: buying with volume and shows volume against 50 sessions and delivered rupees crore", (lambda t: "Sort: buying with volume" in t and "Volume ×" in t and "Delivered ₹ cr" in t and "vs 50 sessions" in t and ">None<" not in t)(cl.get("/admin/tab/futures?scope=all&sort=buying").text))
 check("the list shows the stop (an asterisk where the 1-ATR floor sets it) and one lot's loss and value beside the scan columns, with a cell for every header",
       (lambda t: ">Stop<" in t and ">1-lot loss<" in t and "130.00" in t and "166.00*" in t and ">₹300<" in t and "Dec lot 100" in t and "₹0.1L" in t and "1.0 ATR" in t and ">None<" not in t and "NaN" not in t

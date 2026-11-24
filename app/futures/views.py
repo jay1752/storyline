@@ -3,11 +3,14 @@ Plain dicts, ready for the templates; nothing here writes, and nothing here chan
 import json
 from datetime import date, datetime, timedelta, timezone
 
-from app.futures import charts, derive, history, plan as planmod, store
+from app.futures import buckets as bucketmod, charts, derive, history, plan as planmod, store
 from app.futures.derive import d_label, d_short, fnum, mean, pct, sg
 
 IST = timezone(timedelta(hours=5, minutes=30))
-BUCKETS = (("open", "Open", "positions you hold"), ("planned", "Planned", "a plan with entry, stop and triggers"), ("watching", "Watching", "no plan yet"))
+BUCKETS = (("open", "Open", "positions you hold"),
+           ("buy", "Buy plans", "analysed by the four agents and rated Buy or Overweight, with a plan to enter"),
+           ("potential", "Potential", "analysed, but not a buy yet: Hold, or a gate blocks it; staged entries may still apply"),
+           ("watching", "Watching", "very high delivery on up days in the last 10 sessions, not analysed yet"))
 NEAR_TRIGGER_NOTE = "Day type: LB long buildup, SC short covering, SB short buildup, LU long unwinding."
 
 
@@ -137,19 +140,90 @@ def latest_runs(conn) -> dict[str, dict]:
 
 
 # ------------------------------------------------------------------------------------------------------------------------ the list
-def list_page(conn, scope: str = "tracked", q: str = "", sort: str = "score") -> dict:
+
+PLAN_WATCH_PRICES = "/Users/jaydeepsarraf/fno-agents/data/plan_watch_prices.json"   # written by the 15-minute price watch (fno-agents/scripts/plan_watch.py)
+
+
+def watch_snapshot() -> dict | None:
+    """The price watch's last check: {at (IST), age_min, today, prices {symbol: {ltp, bar}}}, or None when it has never run."""
+    try:
+        d = json.loads(open(PLAN_WATCH_PRICES).read())
+        at = datetime.fromisoformat(d["at"]).astimezone(IST)
+    except (OSError, ValueError, KeyError):
+        return None
+    now = datetime.now(IST)
+    return dict(at=at, label=at.strftime("%H:%M"), age_min=int((now - at).total_seconds() // 60), today=at.date() == now.date(), prices=d.get("prices") or {})
+
+
+def positions(conn, symbols: list[str], plans: dict, last: str) -> list[dict]:
+    """Status cards for the stocks the user holds, from real stored data: the fills (date, price, lots), the held contract's own closing price and open interest
+    from NSE's F&O file (so the open result is marked to the futures contract, not to the cash price), the plan's stop and next target, and the price watch's
+    live cash price when it ran today (shown beside it, with an estimated futures figure from the last basis, labelled as an estimate)."""
+    snap = watch_snapshot()
+    months = {m: i + 1 for i, m in enumerate(derive.MON)}
+    out = []
+    for s in symbols:
+        fills = [dict(r) for r in conn.execute("SELECT * FROM fill WHERE symbol = ? ORDER BY date DESC, id DESC", (s,))]
+        buys = sorted((f for f in fills if f["kind"] == "buy"), key=lambda f: (f["date"], f["id"]))
+        if not buys:
+            continue
+        mon = months.get((buys[0].get("contract") or "")[:3].title())
+        q = "SELECT * FROM fut_day WHERE symbol = ? AND expiry >= ?" + (" AND CAST(strftime('%m', expiry) AS INTEGER) = ?" if mon else "") + " ORDER BY expiry, date DESC"
+        args = [s, last] + ([mon] if mon else [])
+        rows = [dict(r) for r in conn.execute(q, args)]
+        if not rows:
+            continue
+        exp = rows[0]["expiry"]
+        rows = [r for r in rows if r["expiry"] == exp]                       # newest first, one contract
+        cur = rows[0]
+        lot = cur["lot"] or 1
+        px = cur["settle"] or cur["close"]
+        pos = position(fills, lot, px)
+        if not pos:
+            continue
+        entry_date = buys[0]["date"]
+        at_entry = next((r for r in rows if r["date"] <= entry_date), None)
+        prev = rows[1] if len(rows) > 1 else None
+        cash = conn.execute("SELECT close FROM cash_day WHERE symbol = ? AND date = ?", (s, cur["date"])).fetchone()
+        basis = (px - cash["close"]) if cash and cash["close"] else None
+        live = snap["prices"].get(s) if snap and snap["today"] else None
+        est = (live["ltp"] + basis) if live and basis is not None else None
+        agg = conn.execute("SELECT cls, oi_all, d_oi FROM fut_agg WHERE symbol = ? AND date = ?", (s, cur["date"])).fetchone()
+        p = plans.get(s) or planmod.get_plan(conn, s)
+        stops = [x["price"] for x in p["levels"] if x["kind"] == "stop"]
+        stop = min(stops) if stops else None
+        mark = est if est is not None else px
+        tgts = sorted(x["price"] for x in p["levels"] if x["kind"] == "target" and x["price"] > mark)
+        oi_lots = (cur["oi"] or 0) / lot
+        out.append(dict(
+            symbol=s, lots=pos["lots"], avg=pos["avg"], lot=lot, contract=f"{derive.MON[date.fromisoformat(exp).month - 1]} future", expiry=exp, expiry_label=d_label(exp),
+            days_left=(date.fromisoformat(exp) - date.fromisoformat(last)).days, entry_date=entry_date, entry_label=d_label(entry_date),
+            held_days=sum(1 for d in derive.sessions(conn) if d > entry_date), fills_n=len(buys),
+            price=px, price_date=d_label(cur["date"]), pnl=pos["pnl"], pnl_pct=pos["pct"], day_chg=(pct(px, prev["close"]) if prev and prev["close"] else None),
+            live=live["ltp"] if live else None, live_label=(f"{snap['label']} IST" if live else None), est=est, est_pnl=((est - pos["avg"]) * pos["lots"] * lot) if est is not None else None,
+            oi_lots=oi_lots, oi_chg_day=((cur["d_oi"] or 0) / lot) if cur["d_oi"] is not None else None,
+            oi_since=(pct(cur["oi"], at_entry["oi"]) if at_entry and at_entry["oi"] else None), oi_at_entry=((at_entry["oi"] or 0) / lot) if at_entry else None,
+            day_type=derive.CLS_NAME.get(agg["cls"]) if agg else None, vol=cur["volume"],
+            stop=stop, stop_pct=pct(mark, stop) if stop else None, stop_loss=(max(pos["avg"] - stop, 0) * pos["lots"] * lot) if stop else None,
+            target=tgts[0] if tgts else None, target_pct=pct(tgts[0], mark) if tgts else None, plan_status=planmod.STATUSES.get(p["status"] or "none", planmod.STATUSES["none"]),
+            headline=p.get("headline"), exits=p.get("exits")))
+    return out
+
+
+def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score") -> dict:
     sess = derive.sessions(conn)
     if not sess:
         return dict(empty=True, status=status_line(conn), scope=scope, q=q, sort=sort, counts={}, groups=[])
     last = sess[-1]
-    tracked = {r["symbol"]: dict(r) for r in conn.execute("SELECT * FROM tracked ORDER BY added_at")}
-    plans = {s: planmod.get_plan(conn, s) for s in tracked}
+    tracked = {r["symbol"]: dict(r) for r in conn.execute("SELECT * FROM tracked ORDER BY added_at")}   # only names, sector indexes and notes now
     runs = latest_runs(conn)
     fno = derive.fno_symbols(conn)
-    counts = dict(tracked=len(tracked), all=len(fno), **{k: sum(1 for t in tracked.values() if t["bucket"] == k) for k, _, _ in BUCKETS})
-    if scope not in ("tracked", "all", *[k for k, _, _ in BUCKETS]):
-        scope = "tracked"
-    pool = fno if scope == "all" else [s for s, t in tracked.items() if scope in ("tracked", t["bucket"])]
+    bucket_of = bucketmod.classify(conn, fno)       # open / planned / watching, worked out from the fills, the analyses and the delivery rule
+    plans = {s: planmod.get_plan(conn, s) for s in bucket_of}
+    counts = dict(all=len(fno), **{k: sum(1 for b in bucket_of.values() if b == k) for k, _, _ in BUCKETS})
+    if scope not in ("all", *[k for k, _, _ in BUCKETS]):
+        scope = "buy"
+    pool = fno if scope == "all" else [s for s, b in bucket_of.items() if b == scope]
     needle = (q or "").strip().upper()
     names = derive.market_names(pool)
     pool = [s for s in pool if not needle or needle in s or needle in (names.get(s, {}).get("name") or "").upper() or needle in (tracked.get(s, {}).get("name") or "").upper()]
@@ -160,6 +234,7 @@ def list_page(conn, scope: str = "tracked", q: str = "", sort: str = "score") ->
             continue
         S = derive.summary(D, conn, s)
         t = tracked.get(s)
+        bucket = bucket_of.get(s)
         p = plans.get(s) or planmod.get_plan(conn, s)
         nm = names.get(s, {})
         G = derive.gates(conn, s)
@@ -168,7 +243,7 @@ def list_page(conn, scope: str = "tracked", q: str = "", sort: str = "score") ->
         risk = planmod.risk_per_lot(p["levels"], lot) if p["levels"] else None
         trig = planmod.evaluate(p["triggers"], D, S, G) if p["triggers"] else []
         run = runs.get(s)
-        trend = derive.trend(conn, s) if t else {}
+        trend = derive.trend(conn, s) if bucket else {}
         status = planmod.STATUSES.get(p["status"] or "none", planmod.STATUSES["none"])
         bd = history.buying(conn, s)                     # the smart-money scan's reading of the last three sessions; only when it ends on the list's last session
         if bd and bd["date"] != last:
@@ -178,7 +253,7 @@ def list_page(conn, scope: str = "tracked", q: str = "", sort: str = "score") ->
             bs["month"] = derive.MON[date.fromisoformat(bs["expiry"]).month - 1]
         rows.append(dict(buy=bd, stop=bs,
 
-            symbol=s, name=(t or {}).get("name") or derive.pretty_name(nm.get("name"), s), sector=nm.get("sector"), lot=lot, bucket=t["bucket"] if t else None, tracked=bool(t),
+            symbol=s, name=(t or {}).get("name") or derive.pretty_name(nm.get("name"), s), sector=nm.get("sector"), lot=lot, bucket=bucket, tracked=bool(bucket),
             close=D["c"][-1], chg=D["chg"][-1], ret=S.get("chg2w"), rel=S.get("rel_nifty"), strips=strips(D), score=S.get("score"), parts=list(S["parts"].values()) if S.get("parts") else [],
             money=S.get("money"), enough=S.get("enough"), score_old=S.get("score_legacy"), year_x=(S.get("own") or {}).get("x250"), year_pct=(S.get("own") or {}).get("pct"),
             stage=trend.get("stage"), stage_slope=trend.get("wma30_slope"), stage_mrs=trend.get("mrs"), oi_chg=S.get("oi_chg_pct"), basis=derive.pct(near["close"], near["underlying"]) if near else None,
@@ -193,14 +268,15 @@ def list_page(conn, scope: str = "tracked", q: str = "", sort: str = "score") ->
     rows.sort(key=key)
     if scope == "all":
         how = "buying with volume (heavy up days in the last 3 sessions first)" if sort == "buying" else sort
-        groups = [dict(key="all", title="All F&O stocks", note=f"{len(rows)} shown · sorted by {how}", rows=rows)]
+        groups = [dict(key="all", title="Tracked: every F&O stock", note=f"{len(rows)} shown · sorted by {how}", rows=rows)]
     else:
         groups = []
         for k, title, note in BUCKETS:
-            if scope in ("tracked", k):
+            if scope == k:
                 groups.append(dict(key=k, title=title, note=note, rows=[r for r in rows if r["bucket"] == k]))
     return dict(empty=False, status=status_line(conn), scope=scope, q=q, sort=sort, counts=counts, groups=groups,
-                overview=overview(conn, list(tracked), plans), index_names=derive.index_names(conn))
+                held=positions(conn, [x for x, b in bucket_of.items() if b == "open"], plans, last), watch=watch_snapshot(),
+                overview=overview(conn, list(bucket_of), plans), index_names=derive.index_names(conn))
 
 
 # ------------------------------------------------------------------------------------------------------------------------ the stock page
@@ -391,8 +467,9 @@ def stock_page(conn, symbol: str, tab: str = "data", rows: int | str = 10) -> di
         chips.append(dict(text=f"Stage {st}" + (" · counter-trend" if st.startswith("4") else ""), tone="neg" if st.startswith("4") else "pos" if st.startswith("2") else "neutral"))
     if S.get("score") is not None:
         chips.append(dict(text=f"Flow score {S['score']:+d}" if S["score"] else "Flow score 0", tone="pos" if S["score"] >= 2 else "neg" if S["score"] <= -2 else "neutral"))
-    if tracked:
-        chips.append(dict(text={"open": "Open", "planned": "Planned", "watching": "Watching"}[tracked["bucket"]], tone="accent"))
+    bucket = bucketmod.classify(conn).get(symbol)
+    if bucket:
+        chips.append(dict(text={"open": "Open", "buy": "Buy plan", "potential": "Potential", "watching": "Watching"}[bucket], tone="accent"))
     if G["ban_known"]:
         chips.append(dict(text="IN the F&O ban" if G["banned"] else "Not in F&O ban", tone="neg" if G["banned"] else "neutral"))
     if G["mwpl"] is not None:
@@ -400,7 +477,7 @@ def stock_page(conn, symbol: str, tab: str = "data", rows: int | str = 10) -> di
     if S.get("fno_since"):
         chips.append(dict(text=f"In F&O since {d_short(S['fno_since'])}", tone="accent"))
     page = dict(
-        symbol=symbol, name=name, sector=nm.get("sector"), sector_index=sector_index, lot=D["lot"], tracked=tracked, bucket=(tracked or {}).get("bucket"), chips=chips,
+        symbol=symbol, name=name, sector=nm.get("sector"), sector_index=sector_index, lot=D["lot"], tracked=tracked, bucket=bucket, chips=chips,
         D=D, S=S, trend=trend, gates_raw=G, plan=P, tab=tab, rows=rows, since_rows=since_rows, track_from=derive.TRACK_FROM, near_exp=near_exp, last=D["last"], last_label=d_label(D["last"]), status=status_line(conn),
         tiles=tiles(D, S, P, trend), index_names=derive.index_names(conn), settings=planmod.settings(conn))
     if tab == "plan":
