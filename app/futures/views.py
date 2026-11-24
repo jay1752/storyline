@@ -84,9 +84,12 @@ def overview(conn, tracked_symbols: list[str], plans: dict) -> dict:
     if nd and row:
         dma = sum(c for _, c in nd[-200:]) / min(200, len(nd)) if len(nd) >= 200 else None
         cards["nifty"] = dict(close=row["close"], chg=row["change_pct"], dma200=dma, rel=pct(row["close"], dma) if dma else None)
-    flows = [r for r in conn.execute("SELECT date, fii_cash, dii_cash FROM market_day WHERE date <= ? AND fii_cash IS NOT NULL ORDER BY date DESC LIMIT 10", (last,))][::-1]
+    # a running total from derive.TRACK_FROM that grows with each pull, not a window that rolls; the last ten sessions stay beside it
+    flows = [r for r in conn.execute("SELECT date, fii_cash, dii_cash FROM market_day WHERE date >= ? AND date <= ? AND fii_cash IS NOT NULL ORDER BY date", (derive.TRACK_FROM, last))]
     if flows:
+        t10 = flows[-10:]
         cards["flows"] = dict(n=len(flows), fii=sum(r["fii_cash"] for r in flows), dii=sum(r["dii_cash"] for r in flows), first=flows[0]["date"], last=flows[-1]["date"],
+                              buy_days=sum(1 for r in flows if r["fii_cash"] > 0), n10=len(t10), fii10=sum(r["fii_cash"] for r in t10), dii10=sum(r["dii_cash"] for r in t10),
                               recent=[(r["date"], r["fii_cash"]) for r in flows[-3:]])
     m = conn.execute("SELECT * FROM market_day WHERE date = ?", (last,)).fetchone()
     if m and m["fii_stk_long"] is not None:
@@ -361,7 +364,7 @@ def stakes(symbol: str) -> dict:
     return out
 
 
-def stock_page(conn, symbol: str, tab: str = "data", rows: int = 10) -> dict | None:
+def stock_page(conn, symbol: str, tab: str = "data", rows: int | str = 10) -> dict | None:
     """The stock's page, or None when it is not an F&O stock in the stored data (cash rows are kept for every listed stock, but the tracker is for futures)."""
     if symbol not in derive.fno_symbols(conn):
         return None
@@ -370,7 +373,9 @@ def stock_page(conn, symbol: str, tab: str = "data", rows: int = 10) -> dict | N
     nm = derive.market_names([symbol]).get(symbol, {})
     avail = set(derive.index_names(conn))
     sector_index = (tracked or {}).get("sector_index") or derive.guess_sector_index(nm.get("name"), nm.get("sector"), avail)
-    D = derive.stock_series(conn, symbol, sector_index=sector_index)
+    # the charts show the last SHOWN sessions, or every session since TRACK_FROM when that is more, so the count from that day never rolls off
+    since_n = sum(1 for d in derive.sessions(conn) if d >= derive.TRACK_FROM)
+    D = derive.stock_series(conn, symbol, n=max(derive.SHOWN, since_n), sector_index=sector_index)
     if not D:
         return None
     S = derive.summary(D, conn, symbol)
@@ -378,6 +383,7 @@ def stock_page(conn, symbol: str, tab: str = "data", rows: int = 10) -> dict | N
     G = derive.gates(conn, symbol)
     P = planmod.get_plan(conn, symbol)
     name = (tracked or {}).get("name") or derive.pretty_name(nm.get("name"), symbol)
+    since_rows = sum(1 for d in D["dates"] if d >= derive.TRACK_FROM)   # the "since" view: every stored session from TRACK_FROM
     near_exp = min((v["exp"] for v in D["contracts"].values() if v["exp"] >= D["last"]), default=None)
     chips = []
     if trend.get("stage"):
@@ -395,12 +401,12 @@ def stock_page(conn, symbol: str, tab: str = "data", rows: int = 10) -> dict | N
         chips.append(dict(text=f"In F&O since {d_short(S['fno_since'])}", tone="accent"))
     page = dict(
         symbol=symbol, name=name, sector=nm.get("sector"), sector_index=sector_index, lot=D["lot"], tracked=tracked, bucket=(tracked or {}).get("bucket"), chips=chips,
-        D=D, S=S, trend=trend, gates_raw=G, plan=P, tab=tab, rows=rows, near_exp=near_exp, last=D["last"], last_label=d_label(D["last"]), status=status_line(conn),
+        D=D, S=S, trend=trend, gates_raw=G, plan=P, tab=tab, rows=rows, since_rows=since_rows, track_from=derive.TRACK_FROM, near_exp=near_exp, last=D["last"], last_label=d_label(D["last"]), status=status_line(conn),
         tiles=tiles(D, S, P, trend), index_names=derive.index_names(conn), settings=planmod.settings(conn))
     if tab == "plan":
         page.update(plan_tab(conn, symbol, D, S, trend, G, P))
     else:
-        page.update(panels=charts.build(D, S), tips=charts.day_tips(D), tables=_tables(D, rows), indicators=_indicator_rows(D), story=_story(D, S))
+        page.update(panels=charts.build(D, S), tips=charts.day_tips(D), tables=_tables(D, since_rows if rows == "all" else rows), indicators=_indicator_rows(D), story=_story(D, S))
     return page
 
 

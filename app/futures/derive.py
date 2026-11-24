@@ -11,6 +11,7 @@ from datetime import date
 from app.futures import history, indicators as ind
 
 WINDOW, BASELINE, SHOWN = 10, 20, 30
+TRACK_FROM = "2026-10-27"   # the day FII cash buying turned (user, 2026-11-21): the running totals and the "since" view count from here and only grow, never roll
 MARKET_INDEX = "Nifty 50"
 VIX = "India VIX"
 

@@ -12,6 +12,7 @@
     </div>
     <nav class="fut-seg" aria-label="Rows shown in the tables">
       {% for n in (10, 20, 30) %}<a href="/admin/futures/{{ p.symbol }}?rows={{ n }}" class="{{ 'on' if p.rows == n }}">{{ n }} sessions</a>{% endfor %}
+      <a href="/admin/futures/{{ p.symbol }}?rows=all" class="{{ 'on' if p.rows == 'all' }}" title="Every stored session from {{ p.track_from|fshort }}; it grows each day and never rolls off">Since {{ p.track_from|fshort }} · {{ p.since_rows }}</a>
     </nav>
   </div>
 </section>

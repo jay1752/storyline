@@ -61,12 +61,12 @@
       {% else %}<b class="kpi-value">—</b>{% endif %}
     </div>
     <div class="kpi fut-tile">
-      <span class="kpi-label">FII cash buying{% if o.flows %}, {{ o.flows.n }} sessions{% endif %}</span>
+      <span class="kpi-label">FII cash buying{% if o.flows %} since {{ o.flows.first|fshort }}, {{ o.flows.n }} sessions{% endif %}</span>
       {% if o.flows %}
         <b class="kpi-value {{ o.flows.fii|ftone }}">{{ o.flows.fii|fsg(0) }} cr</b>
         <span class="fut-ks">DII {{ o.flows.dii|fsg(0) }} cr</span>
-        <span class="fut-kd">{{ o.flows.first|fshort }} to {{ o.flows.last|fshort }}. Latest: {% for d, f in o.flows.recent %}{{ d|fshort }} {{ f|fsg(0) }}{{ ', ' if not loop.last }}{% endfor %} (₹ cr).</span>
-        {% if o.flows.ctx %}<span class="fut-ctx">FII: {{ o.flows.ctx }}{% if o.flows.dii_ctx %}; DII: {{ o.flows.dii_ctx }}{% endif %}</span>{% endif %}
+        <span class="fut-kd">{{ o.flows.first|fshort }} to {{ o.flows.last|fshort }}, buying on {{ o.flows.buy_days }} of {{ o.flows.n }}. Latest: {% for d, f in o.flows.recent %}{{ d|fshort }} {{ f|fsg(0) }}{{ ', ' if not loop.last }}{% endfor %} (₹ cr).</span>
+        <span class="fut-ctx">Last {{ o.flows.n10 }} sessions: FII {{ o.flows.fii10|fsg(0) }} cr{% if o.flows.ctx %} ({{ o.flows.ctx }}){% endif %}; DII {{ o.flows.dii10|fsg(0) }} cr{% if o.flows.dii_ctx %} ({{ o.flows.dii_ctx }}){% endif %}</span>
       {% else %}<b class="kpi-value">—</b><span class="fut-kd">FII/DII cash comes from TapeTide at each pull.</span>{% endif %}
     </div>
     <div class="kpi fut-tile">

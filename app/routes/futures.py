@@ -323,10 +323,10 @@ def agent_runs(symbol: str):
 # ------------------------------------------------------------------------------------------------------------------------ the stock and day pages
 # Registered last: their patterns (/admin/futures/{symbol}, /admin/futures/{symbol}/{day}) would otherwise swallow the fixed paths above.
 @router.get("/admin/futures/{symbol}", response_class=HTMLResponse)
-def stock(request: Request, symbol: str, tab: str = "data", rows: int = 10):
+def stock(request: Request, symbol: str, tab: str = "data", rows: str = "10"):
     symbol = _symbol(symbol)
     with store.connect() as conn:
-        page = views.stock_page(conn, symbol, "plan" if tab == "plan" else "data", rows if rows in (10, 20, 30) else 10)
+        page = views.stock_page(conn, symbol, "plan" if tab == "plan" else "data", "all" if rows == "all" else int(rows) if rows in ("10", "20", "30") else 10)
     if page is None:
         return templates.TemplateResponse("futures_missing.html", {"request": request, "active_nav": "admin", "symbol": symbol}, status_code=404)
     return templates.TemplateResponse("futures_stock.html", {"request": request, "active_nav": "admin", "p": page})
