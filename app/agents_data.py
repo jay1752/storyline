@@ -165,6 +165,25 @@ def _overview(conn, symbol: str, as_of: date) -> tuple[str, str | None]:
     return "\n".join(out) + "\n", latest["period_end_date"] if latest else yrs[-1]["period_end_date"]
 
 
+DOC_EXCERPT_CHARS = 3000
+_PERSONAL = ("The user's own investment rules", "The user's position")
+
+
+def dossier_for_analysts(dossier: str) -> str:
+    """A Deep research dossier trimmed to what the trading analysts need: every structured source whole, each long document (call transcripts, filings)
+    cut to a short excerpt, and the blocks about one user's own rules or position left out."""
+    import re
+    out = []
+    for block in re.split(r"\n\n(?=\[S\d+\] )", dossier or ""):
+        head = block.split("\n", 1)[0]
+        if any(p in head for p in _PERSONAL):
+            continue
+        if "document text" in head and len(block) > DOC_EXCERPT_CHARS:
+            block = block[:DOC_EXCERPT_CHARS].rstrip() + "\n[... the document continues; the full text was read for the Deep research report]"
+        out.append(block)
+    return "\n\n".join(out)
+
+
 def render(conn, kind: str, ticker: str, as_of: str | None = None, freq: str = "quarterly") -> dict:
     """{"found": bool, "text": str, "latest_period": str|None, "symbol": str|None}. `kind`: fundamentals | income | balance | cashflow."""
     symbol = resolve_symbol(conn, ticker)

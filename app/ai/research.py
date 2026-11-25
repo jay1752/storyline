@@ -658,9 +658,38 @@ def queue_research(user_id: int, position_id: int, rule_set_id: int | None = Non
         return cur.lastrowid, True
 
 
+ADMIN_PER_DAY = 20          # a report started from the Platform admin's Trading agents tab; not tied to a tracked stock, so it never appears on a user's page
+NO_POSITION = 0             # research_reports.position_id for those reports
+
+
+def _adhoc_position(user_id: int, symbol: str) -> dict:
+    """A stand-in for a tracked stock: no holding, no journal, no earlier story, so the dossier reads only what we hold about the company."""
+    with get_market_conn() as m:
+        s = m.execute("SELECT name FROM stocks WHERE symbol = ?", (symbol,)).fetchone()
+    return {"id": NO_POSITION, "user_id": user_id, "symbol": symbol, "company_name": s["name"] if s else symbol, "anchor_type": "watchlist",
+            "anchor_date": date.today().isoformat(), "buy_price": None, "quantity": None, "status": "active"}
+
+
+def queue_admin_research(user_id: int, symbol: str) -> tuple[int | None, bool]:
+    """Queue a report for any stock we hold, without a tracked position. One at a time per admin and stock: a second request returns the one in flight."""
+    with get_users_conn() as u:
+        busy = u.execute("SELECT id FROM research_reports WHERE position_id = ? AND user_id = ? AND symbol = ? AND status IN ('queued','running') ORDER BY id DESC LIMIT 1",
+                         (NO_POSITION, user_id, symbol)).fetchone()
+        if busy:
+            return busy["id"], False
+        cur = u.execute("INSERT INTO research_reports (user_id, position_id, symbol, status, created_at) VALUES (?,?,?, 'queued', ?)", (user_id, NO_POSITION, symbol, _now()))
+        u.commit()
+        return cur.lastrowid, True
+
+
+def admin_used_today(user_id: int) -> int:
+    with get_users_conn() as u:
+        return u.execute("SELECT COUNT(*) FROM research_reports WHERE user_id = ? AND position_id = ? AND created_at > datetime('now', '-1 day')", (user_id, NO_POSITION)).fetchone()[0]
+
+
 def used_today(user_id: int) -> int:
     with get_users_conn() as u:
-        return u.execute("SELECT COUNT(*) FROM research_reports WHERE user_id = ? AND created_at > datetime('now', '-1 day')", (user_id,)).fetchone()[0]
+        return u.execute("SELECT COUNT(*) FROM research_reports WHERE user_id = ? AND position_id != ? AND created_at > datetime('now', '-1 day')", (user_id, NO_POSITION)).fetchone()[0]
 
 
 def execute_research(report_id: int) -> None:
@@ -676,8 +705,11 @@ def execute_research(report_id: int) -> None:
         status, error, model, payload = "success", None, None, None
         try:
             chain = build_chain(row["user_id"])
-            with get_users_conn() as u:
-                pos = u.execute("SELECT * FROM tracked_positions WHERE id = ? AND user_id = ?", (row["position_id"], row["user_id"])).fetchone()
+            if row["position_id"] == NO_POSITION:
+                pos = _adhoc_position(row["user_id"], row["symbol"])
+            else:
+                with get_users_conn() as u:
+                    pos = u.execute("SELECT * FROM tracked_positions WHERE id = ? AND user_id = ?", (row["position_id"], row["user_id"])).fetchone()
             if not pos:
                 raise AnalysisError("That tracked stock no longer exists.")
             d, meta = build_dossier(row["user_id"], pos, row["rule_set_id"])
@@ -692,6 +724,8 @@ def execute_research(report_id: int) -> None:
                 payload["visuals"] = {}
             payload["generated_at"] = datetime.now(timezone.utc).isoformat()
             payload["model"] = model
+            if row["position_id"] == NO_POSITION:
+                payload["dossier"] = d.text   # the verified numbers, for the Trading agents tab to hand to the analysts and to check them against
         except AnalysisError as e:
             status, error = "failed", str(e)
         except Exception as e:  # noqa: BLE001 - never leave a report stuck in 'running'

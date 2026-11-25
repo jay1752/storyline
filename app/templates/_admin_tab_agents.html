@@ -18,17 +18,28 @@
     <span class="badge neutral" id="ag-data-badge" hidden></span>
   </div>
 
+  <div class="ag-mode" role="tablist" aria-label="Mode">
+    <button type="button" class="ag-mode-btn on" role="tab" aria-selected="true" data-mode="quick">Quick analysis</button>
+    <button type="button" class="ag-mode-btn" role="tab" aria-selected="false" data-mode="combined">Deep research + trading view</button>
+  </div>
+  <p class="prose ag-mode-note" id="ag-mode-note" hidden>Writes a Deep research report first (cited, built from Tenetfolio's own data, today's figures only), then gives its verified numbers to the trading analysts, and finally checks the trading view against that research. Works for any stock Tenetfolio holds, tracked or not. Takes several minutes.</p>
+
   <form id="ag-form" class="ag-form" autocomplete="off">
-    <label class="ag-field ag-ticker">
-      <span class="ag-label">Ticker</span>
-      <input class="form-input" id="ag-ticker" name="ticker" required maxlength="24" placeholder="RELIANCE.NS, AAPL, 7203.T" spellcheck="false">
-      <ul class="ag-suggest" id="ag-suggest" role="listbox" hidden></ul>
-      <span class="ag-hint">Indian NSE stocks end in <code>.NS</code>. Type a name to search the stocks Tenetfolio holds.</span>
-    </label>
+    <div class="ag-field ag-ticker">
+      <label class="ag-label" for="ag-ticker">Ticker</label>
+      <div class="ag-combo">
+        <input class="form-input" id="ag-ticker" name="ticker" required maxlength="24" placeholder="Search a company or symbol" spellcheck="false"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ag-suggest" autocomplete="off">
+        <button type="button" class="ag-combo-btn" id="ag-ticker-toggle" aria-label="Show stocks" tabindex="-1">▾</button>
+        <ul class="ag-suggest" id="ag-suggest" role="listbox" aria-label="Stocks" hidden></ul>
+      </div>
+      <span class="ag-chosen" id="ag-ticker-name" aria-live="polite"></span>
+      <span class="ag-hint">Pick from the list, or type any Yahoo Finance ticker (Indian NSE stocks end in <code>.NS</code>).</span>
+    </div>
     <label class="ag-field">
       <span class="ag-label">Analysis date</span>
       <input class="form-input" type="date" id="ag-date" name="date" required>
-      <span class="ag-hint">A past date uses only what was known then (prices, and Tenetfolio results public by that day).</span>
+      <span class="ag-hint" id="ag-date-hint">A past date uses only what was known then (prices, and Tenetfolio results public by that day).</span>
     </label>
     <label class="ag-field">
       <span class="ag-label">Depth</span>
@@ -89,6 +100,7 @@
   </div>
   <ol class="ag-stepper" id="ag-stepper" aria-label="Progress"></ol>
   <div class="ag-error" id="ag-error" role="alert" hidden></div>
+  <div class="ag-verdict" id="ag-verdict" hidden></div>
   <nav class="admin-tabs ag-tabs" role="tablist" id="ag-tabs" aria-label="Report sections"></nav>
   <div class="ag-pane" id="ag-pane" role="tabpanel"></div>
 </section>
