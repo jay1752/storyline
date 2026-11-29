@@ -317,10 +317,15 @@ def make_model(provider: str, model_name: str, api_key: str):
 
         return AnthropicModel(model_name, provider=AnthropicProvider(api_key=api_key))
     if kind == "openai":
-        from pydantic_ai.models.openai import OpenAIChatModel
+        from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
         from pydantic_ai.providers.openai import OpenAIProvider
 
-        return OpenAIChatModel(model_name, provider=OpenAIProvider(base_url=info.get("base_url"), api_key=api_key))
+        oa_provider = OpenAIProvider(base_url=info.get("base_url"), api_key=api_key)
+        if provider == "openai":
+            # OpenAI's own GPT-6 models reject function tools with reasoning on /v1/chat/completions
+            # (400 "use /v1/responses"), so OpenAI itself goes through the Responses API.
+            return OpenAIResponsesModel(model_name, provider=oa_provider)
+        return OpenAIChatModel(model_name, provider=oa_provider)  # Groq, xAI, DeepSeek, Mistral, OpenRouter, Ollama
     raise ValueError(f"unsupported provider kind: {kind}")
 
 
