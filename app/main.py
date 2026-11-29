@@ -32,6 +32,12 @@ async def security_headers(request: Request, call_next):
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 
+@app.get("/robots.txt", include_in_schema=False)
+async def robots():
+    txt = "User-agent: *\nAllow: /\nDisallow: /admin\n\nSitemap: https://tenetfolio.com/sitemap.xml\n"
+    return Response(content=txt, media_type="text/plain")
+
+
 @app.get("/sitemap.xml", include_in_schema=False)
 async def sitemap():
     today = date.today().isoformat()
