@@ -43,6 +43,18 @@ async def sitemap():
         <changefreq>weekly</changefreq>
         <priority>1.0</priority>
     </url>
+    <url>
+        <loc>https://tenetfolio.com/privacy</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>yearly</changefreq>
+        <priority>0.3</priority>
+    </url>
+    <url>
+        <loc>https://tenetfolio.com/terms</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>yearly</changefreq>
+        <priority>0.3</priority>
+    </url>
 </urlset>
 """
     return Response(content=xml, media_type="application/xml")
