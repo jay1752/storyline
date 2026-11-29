@@ -1,7 +1,8 @@
 import os
+from datetime import date
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app import seed as seed_module
@@ -29,6 +30,23 @@ async def security_headers(request: Request, call_next):
     return resp
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap():
+    today = date.today().isoformat()
+    xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+        <loc>https://tenetfolio.com/</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>weekly</changefreq>
+        <priority>1.0</priority>
+    </url>
+</urlset>
+"""
+    return Response(content=xml, media_type="application/xml")
+
 
 app.include_router(auth.router)
 app.include_router(google_auth.router)
