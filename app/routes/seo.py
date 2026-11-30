@@ -104,3 +104,15 @@ def ai_stock_analysis(request: Request):
         "request": request, "cta_href": "/auth/google" if google_enabled() else "/login", "active_nav": "",
         "faq": FAQ, "sample": SAMPLE, "faq_jsonld": json.dumps(ld, ensure_ascii=False).replace("</", "<\\/"), "cov": _coverage(), "site": SITE})
 
+
+
+@router.get("/blog/how-to-analyse-stocks", response_class=HTMLResponse)
+def blog_how_to_analyse_stocks(request: Request):
+    from app.routes.google_auth import google_enabled
+    ld = {"@context": "https://schema.org", "@type": "Article", "headline": "How to Analyse a Stock Before Investing in India: A Practical Guide",
+          "datePublished": "2026-11-30", "dateModified": "2026-11-30", "author": {"@type": "Organization", "name": "Tenetfolio"},
+          "publisher": {"@type": "Organization", "name": "Tenetfolio", "url": SITE}, "mainEntityOfPage": f"{SITE}/blog/how-to-analyse-stocks",
+          "description": "A practical six-step guide to analysing an Indian stock: business model, growth, debt and cash flow, ROE and ROCE, annual reports and earnings calls, and the risks that would change your thesis."}
+    return templates.TemplateResponse("blog_how_to_analyse_stocks.html", {
+        "request": request, "cta_href": "/auth/google" if google_enabled() else "/login", "active_nav": "", "site": SITE,
+        "article_jsonld": json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")})

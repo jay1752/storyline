@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to Analyse a Stock Before Investing in India: A Practical Guide | Tenetfolio</title>
+  <meta name="description" content="A practical six-step guide to analysing an Indian stock: business model, growth, debt and cash flow, ROE and ROCE, annual reports and earnings calls, and the risks that would change your thesis.">
+  <link rel="canonical" href="{{ site }}/blog/how-to-analyse-stocks">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#12261F">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Tenetfolio">
+  <meta property="og:title" content="How to Analyse a Stock Before Investing in India: A Practical Guide">
+  <meta property="og:description" content="Six practical steps for reading an Indian company before you invest: what it sells, how it grows, what it owes, how well it uses capital, what management says, and what could prove you wrong.">
+  <meta property="og:url" content="{{ site }}/blog/how-to-analyse-stocks">
+  <meta name="twitter:card" content="summary">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/static/css/home3.css?v={{ asset_version('css/home3.css') }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232B4A45'/%3E%3Cpath d='M8 21l5-6 4 3 7-9' fill='none' stroke='%23E0A34C' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script type="application/ld+json">{{ article_jsonld|safe }}</script>
+  <style>
+    .post{max-width:720px;margin:0 auto;padding:48px 0 30px}
+    .post h1{font-size:clamp(32px,5.2vw,48px);line-height:1.1;margin:14px 0 14px}
+    .post .byline{color:var(--muted);font-size:14px;margin-bottom:26px}
+    .post h2{font-size:clamp(24px,3.6vw,31px);margin:44px 0 12px}
+    .post h3{font:600 17px "IBM Plex Sans",sans-serif;margin:24px 0 6px}
+    .post p,.post li{font-size:17px;line-height:1.65}
+    .post p{margin:0 0 15px}
+    .post ul,.post ol{padding-left:22px;margin:0 0 16px;display:grid;gap:7px}
+    .post a{color:var(--accent);font-weight:500}
+    .post .toc{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 18px;margin:0 0 8px}
+    .post .toc ol{margin:6px 0 0;font-size:15.5px}
+    .post .note{border-left:3px solid var(--accent);background:var(--panel);padding:12px 16px;border-radius:0 10px 10px 0;margin:18px 0;font-size:15.5px}
+    .post .tbl{overflow-x:auto;margin:14px 0 18px}
+    .post table{border-collapse:collapse;width:100%;font-size:14.5px;min-width:460px}
+    .post th,.post td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+    .post th{background:var(--soft);font-weight:600}
+    .post td.n,.post th.n{text-align:right;font-variant-numeric:tabular-nums}
+    .post code{font:500 14px "IBM Plex Mono",monospace;background:var(--soft);padding:1px 6px;border-radius:5px}
+    .post .disc{font-size:13.5px;color:var(--muted);border-top:1px solid var(--line);margin-top:40px;padding-top:16px}
+  </style>
+</head>
+<body>
+{% set user = request.state.user %}
+<header class="nav"><div class="wrap">
+  <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--structure)"/><path d="M8 21l5-6 4 3 7-9" fill="none" stroke="#e0a34c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Tenetfolio</a>
+  <span class="sp"></span>
+  <a class="lk" href="/ai-stock-analysis">AI stock analysis</a>
+  <a class="btn btn-a btn-sm" href="{{ "/analytics" if user else cta_href }}">{% if user %}Open Tenetfolio{% else %}Sign in{% endif %}</a>
+</div></header>
+
+<main><div class="wrap"><article class="post">
+  <span class="eyebrow">Guide · Fundamental analysis</span>
+  <h1>How to Analyse a Stock Before Investing in India: A Practical Guide</h1>
+  <p class="byline">By the Tenetfolio team · Published 30 November 2026 · About 10 minutes to read</p>
+
+  <p>Most people who lose money on a stock did not lose it to a clever trick. They bought something they did not understand, on the strength of a tip, a chart or a good quarter. This guide gives you a repeatable way to read an Indian listed company in six steps, using only free public information. It will not tell you what to buy, and no ratio in it predicts a return. It will help you ask better questions and notice when the answers are thin.</p>
+
+  <div class="toc"><b>The six steps</b>
+    <ol>
+      <li><a href="#business">Understand the business model</a></li>
+      <li><a href="#growth">Analyse revenue and profit growth</a></li>
+      <li><a href="#debt-cash">Check debt and cash flow</a></li>
+      <li><a href="#returns">Evaluate profitability: ROE and ROCE</a></li>
+      <li><a href="#documents">Read annual reports and earnings-call transcripts</a></li>
+      <li><a href="#risks">Identify risks and define what would change your thesis</a></li>
+    </ol></div>
+
+  <h2 id="business">1. Understand the company's business model</h2>
+  <p>Before any number, be able to answer four questions in plain words: <b>what does it sell, to whom, why do they pay, and what stops a competitor doing the same?</b> If you cannot write that in three sentences, you are not ready to judge the figures.</p>
+  <ul>
+    <li><b>Revenue sources.</b> Find the segment table in the annual report or the investor presentation. A company that earns 80% from one product, one customer or one state carries a very different risk from a diversified one.</li>
+    <li><b>Who pays and how often.</b> A software firm with annual contracts, a lender earning interest, a jeweller selling on festivals and a cement maker selling to builders have different cycles. Know which one you are looking at.</li>
+    <li><b>Where the money is made.</b> Gross margin and operating margin tell you whether the company sets its prices or takes them. Stable or rising margins over many years usually point to some kind of advantage, such as a brand, scale, a licence or a cost edge.</li>
+    <li><b>What it depends on.</b> Commodity prices, government policy, one big customer, imports, the monsoon. List the two or three things that move the business most.</li>
+  </ul>
+  <div class="note"><b>Banks and insurers are different.</b> A bank's "inventory" is its loans and its cost is deposits. For lenders, look at net interest margin, gross and net NPAs, capital adequacy and return on equity instead of debt-to-equity and ROCE.</div>
+
+  <h2 id="growth">2. Analyse revenue and profit growth</h2>
+  <p>One strong quarter proves little. Look at <b>five to ten years of annual results</b> and the last eight to twelve quarters, then ask whether growth is steady, whether profit grows with sales, and where the growth came from.</p>
+  <h3>The numbers to compute</h3>
+  <ul>
+    <li><b>Sales CAGR</b> over three and five years. <code>(latest ÷ earlier)<sup>1/years</sup> − 1</code>. Compare it with the industry, not with zero.</li>
+    <li><b>Operating margin</b> (operating profit ÷ sales) each year. Is it widening, flat or shrinking?</li>
+    <li><b>Net profit growth against sales growth.</b> Profit rising much faster than sales for years usually needs a reason, such as better pricing or lower costs. Profit rising on one-off gains does not repeat.</li>
+    <li><b>Quality of the profit.</b> Strip out "other income", exceptional items and tax write-backs. Ask what the profit would be from the core business alone.</li>
+  </ul>
+  <h3>A worked example (hypothetical numbers)</h3>
+  <p>Two made-up companies, A and B, both show Rs 100 crore of sales growing to Rs 180 crore over five years, a CAGR of about 12.5%.</p>
+  <div class="tbl"><table>
+    <tr><th></th><th class="n">Year 1 profit</th><th class="n">Year 5 profit</th><th>What is behind it</th></tr>
+    <tr><td>Company A</td><td class="n">Rs 10 Cr</td><td class="n">Rs 21 Cr</td><td>Operating margin rose from 12% to 15%, steady each year.</td></tr>
+    <tr><td>Company B</td><td class="n">Rs 10 Cr</td><td class="n">Rs 21 Cr</td><td>Margin flat at 12%. Year 5 includes Rs 6 Cr from selling land.</td></tr>
+  </table></div>
+  <p>Same headline, different stories. In B, the core business grew profit only in line with sales, and the land sale will not repeat. The second line of the table is what a careful reader looks for.</p>
+  <p>Also check <b>where growth came from</b>: more volume, higher prices, new stores, or acquisitions. Growth bought through acquisitions, funded by debt or new shares, needs a closer look at what it cost.</p>
+
+  <h2 id="debt-cash">3. Check debt and cash flow</h2>
+  <p>Profit is an accounting opinion. Cash is a fact. A company can report profits for years and still run out of money, so read the <b>balance sheet and the cash-flow statement</b> together with the profit and loss.</p>
+  <h3>Debt</h3>
+  <ul>
+    <li><b>Debt-to-equity</b> (borrowings ÷ shareholders' equity). There is no universal good number: a utility or an infrastructure firm carries more debt than a software company. Compare with peers and with the company's own past.</li>
+    <li><b>Interest cover</b> (operating profit before interest and tax ÷ interest cost). If this is only around 2x or lower, a bad year can make interest hard to pay. Note it is a rule of thumb, not a law.</li>
+    <li><b>Trend.</b> Rising borrowings while sales and profit stall is a warning. Falling debt from internal cash is a good sign.</li>
+    <li><b>Promoter pledging.</b> The quarterly shareholding filing shows how much of the promoters' stake is pledged against loans. A high or rising pledge can force sales in a falling market.</li>
+  </ul>
+  <h3>Cash flow</h3>
+  <ul>
+    <li><b>Operating cash flow ÷ net profit.</b> Over several years this should be close to or above 1. A company that keeps reporting profit without cash, year after year, is usually tying money up in unpaid bills or unsold stock.</li>
+    <li><b>Free cash flow</b> = operating cash flow − capital spending. This is the cash left for lenders, dividends and growth. Investment-heavy businesses may be negative for a while, but it should not be so forever.</li>
+    <li><b>Working capital days.</b> Receivable days and inventory days drifting up over years are an early warning that customers pay late or products are not selling.</li>
+  </ul>
+  <div class="note"><b>Check yourself:</b> take any company and write down its operating cash flow and net profit for the last five years. If you cannot explain a gap that stays large, that is a question for step 5.</div>
+
+  <h2 id="returns">4. Evaluate profitability ratios such as ROE and ROCE</h2>
+  <p>Profit growth means little if it needs ever more capital. <b>Return ratios</b> show how much profit a company earns on the money put into it.</p>
+  <ul>
+    <li><b>ROE (return on equity)</b> = net profit ÷ average shareholders' equity. It measures the return to owners. A company can lift ROE just by borrowing more, so always read it next to debt-to-equity.</li>
+    <li><b>ROCE (return on capital employed)</b> = operating profit before interest and tax (EBIT) ÷ capital employed, where capital employed is total assets minus current liabilities. It measures the return on all the capital in the business, whoever supplied it, so it is harder to flatter with debt.</li>
+  </ul>
+  <p>What to look for:</p>
+  <ul>
+    <li><b>Consistency.</b> A ROCE that stays well above the company's cost of borrowing for five to ten years is far more meaningful than one good year. Many investors use 15% as a rough bar for a non-financial company. Treat that as a starting filter, not a verdict.</li>
+    <li><b>Direction.</b> A falling ROCE while sales rise often means the company is buying growth with expensive capital.</li>
+    <li><b>Be careful with extremes.</b> A ROCE of several hundred per cent usually means a tiny capital base, a loss-making year with negative capital, or a data problem. Look at the underlying numbers before trusting it.</li>
+    <li><b>Compare like with like.</b> Return ratios differ by industry. Compare a company with its own peers, not with the market.</li>
+  </ul>
+  <p>Valuation is a separate question from quality. A strong business can still be a poor purchase if the price already assumes years of flawless growth. A simple first check is to compare the P/E with the company's own history and with peers, and ask what growth the price implies.</p>
+
+  <h2 id="documents">5. Read annual reports and earnings-call transcripts</h2>
+  <p>This is the step most people skip, and where much of the real information sits. Everything is free: annual reports are on the company's investor page, and filings, results and transcripts are on the NSE and BSE announcement pages.</p>
+  <h3>In the annual report, read these parts first</h3>
+  <ul>
+    <li><b>Management Discussion and Analysis.</b> Management's own view of the industry, its risks and its plans. Compare it with last year's: did what they said they would do happen?</li>
+    <li><b>Auditor's report, especially Key Audit Matters.</b> This is where the auditor points to the riskiest judgements. A qualified opinion or an emphasis-of-matter paragraph deserves attention.</li>
+    <li><b>Notes to the accounts.</b> Look at contingent liabilities (possible future payouts), related-party transactions (dealings with promoter-linked firms), changes in accounting policy, and any large exceptional items.</li>
+    <li><b>Corporate governance report.</b> Board independence, auditor changes, promoter remuneration and any regulatory action.</li>
+  </ul>
+  <h3>On the earnings call</h3>
+  <p>Companies usually file a transcript on the exchanges a few days after the call. Read the question-and-answer part: analysts ask what the presentation leaves out. Write down the <b>specific promises</b>, such as "margin of X% next year" or "new capacity by March", with the date and speaker. Then check them against the next results. Management that meets its stated guidance, or explains clearly when it does not, earns more trust than management that talks in general terms.</p>
+  <p>Reading all of this for every stock takes hours. Tools such as <a href="/ai-stock-analysis">AI-powered stock analysis</a> can read the filings and transcripts for you and cite where each statement came from, but the habit that matters is the same: <b>check the claim against the document</b>, whoever or whatever summarised it.</p>
+
+  <h2 id="risks">6. Identify risks and define what could change your investment thesis</h2>
+  <p>A thesis is a short statement of why you own a stock. It is only useful if it says <b>what would make you wrong</b>. Without that, every bad quarter becomes "temporary" and every good one "proof".</p>
+  <h3>Common risks to list for any company</h3>
+  <ul>
+    <li><b>Business:</b> dependence on one product, customer or supplier; a new competitor; a change in technology.</li>
+    <li><b>Financial:</b> rising debt, falling interest cover, cash that never matches profit, high promoter pledging.</li>
+    <li><b>Regulatory and policy:</b> tax changes, price controls, licence renewals, import rules.</li>
+    <li><b>Governance:</b> related-party dealings, frequent auditor changes, aggressive accounting, a history of broken promises.</li>
+    <li><b>Valuation:</b> a price that already assumes the best case leaves little room for disappointment.</li>
+  </ul>
+  <h3>Write down your triggers</h3>
+  <p>Turn each risk into something you can measure, with a number and a time. For example:</p>
+  <ul>
+    <li>"I will re-examine this if operating margin falls below 10% for two quarters in a row."</li>
+    <li>"I will re-examine this if operating cash flow stays below 70% of net profit for two years."</li>
+    <li>"I will re-examine this if promoter pledging rises above 20%."</li>
+    <li>"I will be more comfortable if debt-to-equity falls below 0.5 while sales keep growing."</li>
+  </ul>
+  <p>Put the date and your reasons in a note. When a trigger fires, you have already agreed with your calmer self what it means, so you can act on facts instead of on the price move of the day. Revisit the note after each quarterly result.</p>
+
+  <h2>Putting it together</h2>
+  <ol>
+    <li>Describe the business in three sentences.</li>
+    <li>Check five years of sales and profit growth, and the quality of the profit.</li>
+    <li>Read debt, interest cover, operating cash flow against profit, and free cash flow.</li>
+    <li>Check that ROCE and ROE are consistently good and not propped up by debt.</li>
+    <li>Read the annual report's key sections and the last two earnings calls, and note the promises.</li>
+    <li>Write the risks and the measurable triggers that would change your mind.</li>
+  </ol>
+  <p>None of this makes an investment safe. Prices can fall even for excellent businesses, and a cheap-looking company can be cheap for a reason. The aim is narrower and more achievable: to buy knowing what you own, and to know in advance what would tell you that you were wrong.</p>
+
+  <p class="disc">This article is general education, not investment advice, and not a recommendation to buy or sell any security. Examples use made-up numbers. Tenetfolio is not a SEBI-registered investment adviser or research analyst. Ratios and thresholds mentioned are common rules of thumb and do not guarantee any outcome. Check company figures against the filings before you act.</p>
+</article></div></main>
+
+<footer><div class="wrap"><div>Tenetfolio is a research tool. It is not a SEBI-registered investment adviser or research analyst, and nothing on this page is investment advice.</div>
+<div><a href="/">Home</a> · <a href="/ai-stock-analysis">AI stock analysis</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div></div></footer>
+<script src="/static/js/pwa.js?v={{ asset_version('js/pwa.js') }}" defer></script>
+</body>
+</html>
