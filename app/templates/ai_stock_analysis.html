@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Stock Analysis for Indian Investors | Tenetfolio</title>
+  <meta name="description" content="AI stock analysis for Indian investors: Tenetfolio reads filings, earnings calls and financial statements, cites every source and checks every quote, then monitors your portfolio against your own rules. Research, not investment advice.">
+  <link rel="canonical" href="{{ site }}/ai-stock-analysis">
+  <meta name="robots" content="index,follow">
+  <meta name="theme-color" content="#12261F">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tenetfolio">
+  <meta property="og:title" content="AI stock analysis for Indian investors | Tenetfolio">
+  <meta property="og:description" content="Sourced research on Indian and US stocks, with every quote checked against the document, and your own rules applied to your portfolio.">
+  <meta property="og:url" content="{{ site }}/ai-stock-analysis">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/static/css/home3.css?v={{ asset_version('css/home3.css') }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232B4A45'/%3E%3Cpath d='M8 21l5-6 4 3 7-9' fill='none' stroke='%23E0A34C' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script type="application/ld+json">{{ faq_jsonld|safe }}</script>
+</head>
+<body>
+{% set user = request.state.user %}
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="goog" viewBox="0 0 24 24"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-4.9 3.4-8.4z"/><path fill="#34A853" d="M12 24c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.6 14.7a7.2 7.2 0 0 1 0-4.6v-3H1.8a12 12 0 0 0 0 10.7l3.8-3.1z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3A12 12 0 0 0 1.8 7.1l3.8 3C6.5 6.8 9 4.8 12 4.8z"/></symbol>
+</defs></svg>
+
+<header class="nav"><div class="wrap">
+  <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--structure)"/><path d="M8 21l5-6 4 3 7-9" fill="none" stroke="#e0a34c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Tenetfolio</a>
+  <span class="sp"></span>
+  <a class="lk" href="#what">What it analyses</a><a class="lk" href="#how">How it works</a><a class="lk" href="#faq">FAQ</a>
+  <a class="btn btn-a btn-sm" href="{{ "/analytics" if user else cta_href }}">{% if user %}Open Tenetfolio{% else %}<svg class="g"><use href="#goog"/></svg>Continue with Google{% endif %}</a>
+</div></header>
+
+<main id="top">
+<div class="wrap">
+
+<section class="hero">
+  <div>
+    <span class="eyebrow">AI stock analysis · India and US</span>
+    <h1 style="margin-top:16px">AI stock analysis for Indian investors, <em>with the sources shown.</em></h1>
+    <p class="lede">Tenetfolio reads company filings, earnings-call transcripts and years of financial statements, writes a report in about a minute, cites every claim, and checks every quote word for word against the document. Then it keeps your portfolio to your own rules.</p>
+    <div class="cta">
+      <a class="btn btn-a" href="{{ "/analytics" if user else cta_href }}">{% if user %}Open Tenetfolio{% else %}<svg class="g"><use href="#goog"/></svg>Continue with Google{% endif %}</a>
+      <a class="btn btn-o" href="#how">See how it works</a>
+    </div>
+    <p class="micro">Sign in with Google. A research tool, not investment advice.</p>
+  </div>
+  <div class="heroshot">
+    <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="/static/img/home/report_top.jpg" alt="A Tenetfolio research report on Titan: documents read, a one-sentence summary and three takeaways with source citations" width="900" height="660"></div>
+  </div>
+</section>
+
+<section class="blk" id="what">
+  <div class="head"><span class="eyebrow">What it analyses</span><h2 style="margin-top:12px">Everything an analyst would read, <em>read for you.</em></h2>
+    <p class="sub">AI does the reading and the writing. Code checks the result. You make the call.</p></div>
+  <div class="steps">
+    <div class="step"><h3>Fundamental analysis</h3><p>Returns on capital, debt, interest cover, margins and how well profit turns into cash, judged against limits you set. Banks and insurers are judged on the measures that fit them.</p></div>
+    <div class="step"><h3>Financial statements</h3><p>Up to twelve years of annual figures and the quarterly results, with growth, margin and cash-flow trends laid out so you see the pattern, not just the latest number.</p></div>
+    <div class="step"><h3>Portfolio analysis and monitoring</h3><p>Add the stocks you hold or follow. Each is checked against your rules every night, with a weekly email when a rule is triggered.</p></div>
+    <div class="step"><h3>Risk insights</h3><p>Each read ends with measurable triggers that would improve or weaken it, such as "return on capital below 20% for two quarters". Never a price target.</p></div>
+  </div>
+</section>
+
+<div class="feat" id="evidence">
+  <div class="txt"><span class="eyebrow">Evidence-backed research</span><h2>AI that <em>shows its work.</em></h2>
+    <p>Management makes promises on the earnings call. Did the numbers follow? The report quotes the call word for word, then sets the figures beside it.</p>
+    <ul class="ticks">
+      <li><svg><use href="#tick"/></svg><span>Every claim cites a numbered source, from filings to headlines.</span></li>
+      <li><svg><use href="#tick"/></svg><span>Every quote is searched for in the document text. A quote that is not found is marked, not passed off.</span></li>
+      <li><svg><use href="#tick"/></svg><span>The report lists what it could not read and what we still do not know.</span></li>
+    </ul></div>
+  <div class="frame crop"><div class="bar"><i></i><i></i><i></i></div><img src="/static/img/home/guidance.jpg" alt="Guidance log: management statements with date, speaker, a short quote, what the figures show since, and a verified mark" width="760" height="1190" loading="lazy"></div>
+</div>
+
+<div class="feat rev">
+  <div class="txt"><span class="eyebrow">Your rules</span><h2>Your tests, <em>applied to every stock.</em></h2>
+    <p>Set the numbers that matter to you once. The screener, every stock page, the research report and the portfolio status all follow them.</p>
+    <ul class="ticks">
+      <li><svg><use href="#tick"/></svg><span>Start from a sensible set and change only what you disagree with.</span></li>
+      <li><svg><use href="#tick"/></svg><span>See a stock as bars against your limits, in one screen.</span></li>
+    </ul></div>
+  <div class="frame"><div class="bar"><i></i><i></i><i></i></div><img src="/static/img/home/snapshot.jpg" alt="Snapshot of Marico: against the market, your rules as bars, P/E range, growth, profit versus cash, ownership" width="1100" height="1250" loading="lazy"></div>
+</div>
+
+<section class="blk" id="how">
+  <div class="head"><span class="eyebrow">How Tenetfolio works</span><h2 style="margin-top:12px">From your rules to <em>a read you can check.</em></h2></div>
+  <div class="steps">
+    <div class="step"><h3>Sign in with Google</h3><p>No password to create. Pick the default rules or set your own numbers.</p></div>
+    <div class="step"><h3>Screen India and US</h3><p>See only the stocks that clear your rules, ranked by how many they pass.</p></div>
+    <div class="step"><h3>Go deep on one stock</h3><p>Press Deep research. It reads the documents and writes a sourced report you can check.</p></div>
+    <div class="step"><h3>Monitor your portfolio</h3><p>Add what you hold or follow, and know when a rule is triggered without opening every stock.</p></div>
+  </div>
+  <div class="cta" style="margin-top:26px">
+    <a class="btn btn-a" href="{{ "/analytics" if user else cta_href }}">{% if user %}Open Tenetfolio{% else %}<svg class="g"><use href="#goog"/></svg>Sign up with Google{% endif %}</a>
+  </div>
+</section>
+
+<section class="blk" style="padding-top:20px">
+  <div class="head"><span class="eyebrow">Coverage</span><h2 style="margin-top:12px">Wide enough <em>to use every day.</em></h2></div>
+  <div class="cover">
+    <div class="tile"><b>{{ cov.IN }}</b><span>India stocks</span></div>
+    <div class="tile"><b>{{ cov.US }}</b><span>US stocks</span></div>
+    <div class="tile"><b>{{ cov.holders }}</b><span>India stocks with named holders</span></div>
+  </div>
+</section>
+
+<section class="blk" id="faq" style="padding-top:20px">
+  <div class="head"><h2>Questions investors ask</h2></div>
+  <div class="faq">
+    {% for q, a in faq %}<details><summary>{{ q }}</summary><p>{{ a }}</p></details>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="close">
+  <h2>Read less. <em>Check more.</em></h2>
+  <a class="btn btn-a" href="{{ "/analytics" if user else cta_href }}">{% if user %}Open Tenetfolio{% else %}<svg class="g"><use href="#goog"/></svg>Continue with Google{% endif %}</a>
+</section>
+</div>
+</main>
+
+<footer><div class="wrap"><div>Tenetfolio is a research tool. It is not a SEBI-registered investment adviser or research analyst, and nothing on this page is investment advice. AI can make mistakes: check figures against the company's filings before you act.</div>
+<div><a href="/">Home</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div></div></footer>
+<script src="/static/js/pwa.js?v={{ asset_version('js/pwa.js') }}" defer></script>
+</body>
+</html>

@@ -11,7 +11,7 @@ from app.db import ensure_platform_admin, get_market_conn, get_users_conn, init_
 from app import memtrim
 from app.ingestion.runner import start_worker
 from app.scheduler import start_scheduler
-from app.routes import activity as activity_routes, admin, alerts as alerts_routes, analytics, auth, chat, community, framework, google_auth, guide, home, legal, management, portfolio, profile, pwa, returns as returns_routes, search, settings, welcome
+from app.routes import activity as activity_routes, admin, alerts as alerts_routes, analytics, auth, chat, community, framework, google_auth, guide, home, legal, management, portfolio, profile, pwa, returns as returns_routes, search, seo, settings, welcome
 from app.tracking import already_tracked, create_tracked_position
 
 app = FastAPI(title="Tenetfolio")
@@ -50,6 +50,12 @@ async def sitemap():
         <priority>1.0</priority>
     </url>
     <url>
+        <loc>https://tenetfolio.com/ai-stock-analysis</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+    <url>
         <loc>https://tenetfolio.com/privacy</loc>
         <lastmod>{today}</lastmod>
         <changefreq>yearly</changefreq>
@@ -77,6 +83,7 @@ app.include_router(pwa.router)
 app.include_router(activity_routes.router)
 app.include_router(home.router)
 app.include_router(legal.router)
+app.include_router(seo.router)
 app.include_router(analytics.router)
 app.include_router(management.router)
 app.include_router(portfolio.router)
