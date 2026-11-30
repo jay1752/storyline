@@ -21,9 +21,9 @@ from app.db import DATA_DIR
 from app.ingestion.base import DataSource
 
 LOOKBACK_DAYS = 25
-CHECK_AFTER_DAYS = [1, 3, 6, 9, 13, 18, 24]  # the n-th check happens this many days after the results date or later
+CHECK_AFTER_DAYS = [6, 9, 13, 18, 24]  # the n-th check happens this many days after the results date or later
 MAX_TRIES = len(CHECK_AFTER_DAYS)
-MONTHLY_CAP = int(os.environ.get("INDIANAPI_MONTHLY_CAP", "450"))  # free plan = 500/month; keep a margin
+MONTHLY_CAP = int(os.environ.get("INDIANAPI_MONTHLY_CAP", "1000000000"))  # no self-imposed cap (removed 2026-11-25); set INDIANAPI_MONTHLY_CAP to limit again. IndianAPI's own limits (429/402) still stop a run.
 IA_HOST = "https://stock.indianapi.in"
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 

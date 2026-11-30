@@ -48,6 +48,7 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--symbols", default="", help="comma-separated, e.g. NSE:TCS,NSE:INFY (default: every stock)")
     ap.add_argument("--period", default="", help="only this quarter end (YYYY-MM-DD)")
+    ap.add_argument("--missing-only", action="store_true", help="also takes stocks the basis check marked recent_ok (IndianAPI on another basis than the filings), but ONLY inserts a quarter that has no row at all (use with --period); never changes a stored row")
     ap.add_argument("--revenue-only", action="store_true", help="banks/NBFCs only: fill empty revenue (and its growth) and other income from IndianAPI where the definition is verified per stock; touch nothing else")
     a = ap.parse_args()
     only = {("NSE:" + x if ":" not in x else x) for x in a.symbols.split(",") if x.strip()} if getattr(a, "symbols", "") else None
@@ -62,7 +63,7 @@ def main() -> None:
     known = {r[0] for r in m.execute("SELECT symbol FROM stocks WHERE market='IN'")}
     stocks = [s for s in stocks if s["symbol"] in known]
     try:  # a stock the basis gate reverted (IndianAPI on another basis than the filings) stays on BSE/NSE data
-        reverted = {r[0] for r in m.execute("SELECT symbol FROM ia_basis_status WHERE status IN ('reverted','recent_ok')")}  # recent_ok: annual only, see apply_indianapi_recent.py
+        reverted = {r[0] for r in m.execute("SELECT symbol FROM ia_basis_status WHERE status IN (" + ("'reverted'" if a.missing_only else "'reverted','recent_ok'") + ")")}  # recent_ok: annual only, see apply_indianapi_recent.py
     except sqlite3.OperationalError:
         reverted = set()
     stocks = [s for s in stocks if s["symbol"] not in reverted]
@@ -115,6 +116,9 @@ def main() -> None:
             if not vals or (a.period and p != a.period):
                 continue
             ex = existing.get(p)
+            if a.missing_only and ex is not None:
+                tally["skipped: quarter already stored (missing-only)"] += 1
+                continue
             if cols is BANK_REV and ex is not None and ex["revenue_cr"] is not None:
                 vals.pop("revenue_cr", None)   # banks: IndianAPI revenue only fills a gap, never replaces a filed value
             if ex is not None and "annual" in (ex["quarter_label"] or "").lower():
