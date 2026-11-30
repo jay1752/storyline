@@ -41,6 +41,60 @@ FAQ = [
 ]
 
 
+# A real report Tenetfolio generated on 2026-10-16 for Titan Company (a listed company), trimmed for the page. Public company data only: the
+# report's "your rules" panel, the position/journal source and the analyst price target are left out, and the second takeaway is reworded so it
+# no longer refers to a user. Figures and quotes are as the report had them, with its own source ids (S2, S8, S9, S10, S11).
+SAMPLE = {
+    "company": "Titan Company Limited", "symbol": "NSE:TITAN", "sector": "Consumer Durables", "as_of": "16 October 2026", "model": "Google Gemini 2.5 Flash",
+    "summary": "Titan is a diversified lifestyle company, best known for jewellery (Tanishq) and watches, whose growth is driven by the shift from unorganised to organised retail and by premiumisation in India.",
+    "takeaways": [
+        "The core jewellery and watches businesses delivered strong revenue growth in Q1 FY27 (quarter ended June 2026), helped by healthy demand and its own store and product initiatives.",
+        "Despite the strong top line, the quick ratio sits below 0.4x, the limit in this example's rules, which points to a thinner short-term liquidity cushion.",
+        "Double-digit growth in jewellery EBIT margin that holds up, and a reversal of the geopolitical drag on the international businesses, would strengthen the outlook.",
+    ],
+    "figures": [
+        ("Revenue, FY2021 to FY2026", "Rs 21,644 Cr to Rs 87,584 Cr", "S2"),
+        ("Net profit, FY2021 to FY2026", "Rs 974 Cr to Rs 5,073 Cr", "S2"),
+        ("Operating margin, FY2021 to FY2026", "8.0% to 9.5%", "S2"),
+        ("Operating cash flow, FY2025 to FY2026", "minus Rs 541 Cr to Rs 5,590 Cr", "S2"),
+        ("Total income, Q1 FY27", "Rs 20,753 Cr, up 40% on the year", "S11"),
+        ("Net profit, Q1 FY27", "Rs 1,777 Cr, up 63% on the year", "S11"),
+        ("Return on capital employed, FY2026", "21.0%", "Tenetfolio data"),
+        ("Operating cash flow over net profit, FY2026", "1.10x", "Tenetfolio data"),
+    ],
+    "guidance": [
+        {"date": "7 Aug 2026", "who": "Ashok Sonthalia", "topic": "Jewellery EBIT margin", "quote": "the normalized EBIT margin for our Tanishq Mia Zoya business would be 10.9%, the number for this quarter.",
+         "found": True, "result": "The reported Q1 FY27 EBIT margin was 14.2%, or 11.7% after removing custom-duty gains.", "status": "beat", "src": "S8, S11"},
+        {"date": "8 May 2026", "who": "Arun Narayan", "topic": "Jewellery sales growth", "quote": "in the past, we have said between 15% to 20%. So, in a sense, that holds good and we hope to do that and maybe do a bit better.",
+         "found": True, "result": "Jewellery grew 43% on the year in Q1 FY27, excluding bullion and digi-gold.", "status": "beat", "src": "S9, S11"},
+        {"date": "8 May 2026", "who": "Saumen Bhaumik", "topic": "CaratLane EBIT margin", "quote": "CaratLane should inch towards double-digit EBIT margin.",
+         "found": True, "result": "CaratLane reported an 11.5% EBIT margin in Q1 FY27, or 10.1% after custom-duty gains.", "status": "met", "src": "S9, S11"},
+        {"date": "7 Aug 2026", "who": "Ashok Sonthalia", "topic": "International business", "quote": "overall international business would still turn out to be positive EBIT performance for the full year.",
+         "found": False, "result": "International jewellery lost Rs 8 Cr in Q1 FY27, including a Rs 67 Cr loss at Damas. Too early to judge the full year.", "status": "pending", "src": "S8, S11"},
+    ],
+    "improve": ["Jewellery EBIT margin, adjusted for one-offs, stays above 12% for two quarters in a row.",
+                "Operating cash flow stays above 1.2 times net profit for two years in a row.",
+                "International jewellery reports a positive EBIT for two quarters in a row.",
+                "The quick ratio rises above 0.4x in the next balance sheet."],
+    "weaken": ["Operating cash flow turns negative for two quarters in a row.",
+               "Jewellery EBIT margin, adjusted for one-offs, stays below 10% for two quarters.",
+               "Sales growth on the year falls below 15% for two quarters in a row.",
+               "The quick ratio stays below 0.4x for two more quarters."],
+    "unknown": ["Volume growth for each business, as opposed to value growth.",
+                "Average selling price trends for plain gold versus studded jewellery.",
+                "The split of 'other expenses', which hides the real cost structure."],
+    "sources": [
+        ("S8", "Earnings call transcript, Q1 FY27", "Titan, filed with NSE 11 Aug 2026", "https://nsearchives.nseindia.com/corporate/TITAN_11082026225424_SEanalystcalltranscriptQ1.pdf"),
+        ("S9", "Earnings call transcript, Q4 FY26", "Titan, filed with NSE 14 May 2026", "https://nsearchives.nseindia.com/corporate/TITAN_14052026233103_SEIntimationtranscriptq4.pdf"),
+        ("S10", "Investor presentation, Q1 FY27", "Titan, filed with NSE 7 Aug 2026", "https://nsearchives.nseindia.com/corporate/TITAN_07082026165728_SEearningpresentationQ127.pdf"),
+        ("S11", "Financial results, Q1 FY27", "Titan, filed with NSE 7 Aug 2026", "https://nsearchives.nseindia.com/corporate/TITAN_07082026160159_SEresultQ127.pdf"),
+        ("S2", "Annual results, cash flow and balance sheet", "Company filings via IndianAPI, to March 2026", None),
+    ],
+    "checks": [("Sources cited in the full report", "17"), ("Documents read in full", "4"), ("Figures not traceable to a source figure", "1 of 230"),
+               ("Guidance quotes found in the document", "5 of 6 (4 shown below)"), ("Annual report", "not read, and the report says so")],
+}
+
+
 @router.get("/ai-stock-analysis", response_class=HTMLResponse)
 def ai_stock_analysis(request: Request):
     from app.routes.google_auth import google_enabled
@@ -48,5 +102,5 @@ def ai_stock_analysis(request: Request):
           "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}
     return templates.TemplateResponse("ai_stock_analysis.html", {
         "request": request, "cta_href": "/auth/google" if google_enabled() else "/login", "active_nav": "",
-        "faq": FAQ, "faq_jsonld": json.dumps(ld, ensure_ascii=False).replace("</", "<\\/"), "cov": _coverage(), "site": SITE})
+        "faq": FAQ, "sample": SAMPLE, "faq_jsonld": json.dumps(ld, ensure_ascii=False).replace("</", "<\\/"), "cov": _coverage(), "site": SITE})
 

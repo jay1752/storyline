@@ -33,7 +33,7 @@
 <header class="nav"><div class="wrap">
   <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--structure)"/><path d="M8 21l5-6 4 3 7-9" fill="none" stroke="#e0a34c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Tenetfolio</a>
   <span class="sp"></span>
-  <a class="lk" href="#what">What it analyses</a><a class="lk" href="#how">How it works</a><a class="lk" href="#faq">FAQ</a>
+  <a class="lk" href="#what">What it analyses</a><a class="lk" href="#sample-report">Sample report</a><a class="lk" href="#how">How it works</a><a class="lk" href="#faq">FAQ</a>
   <a class="btn btn-a btn-sm" href="{{ "/analytics" if user else cta_href }}">{% if user %}Open Tenetfolio{% else %}<svg class="g"><use href="#goog"/></svg>Continue with Google{% endif %}</a>
 </div></header>
 
@@ -98,6 +98,62 @@
   </div>
   <div class="cta" style="margin-top:26px">
     <a class="btn btn-a" href="{{ "/analytics" if user else cta_href }}">{% if user %}Open Tenetfolio{% else %}<svg class="g"><use href="#goog"/></svg>Sign up with Google{% endif %}</a>
+  </div>
+</section>
+
+<section class="blk" id="sample-report">
+  <div class="head"><span class="eyebrow">A real sample report</span><h2 style="margin-top:12px">What a Tenetfolio report looks like, <em>on {{ sample.company }}.</em></h2>
+    <p class="sub">Generated {{ sample.as_of }} from public filings and exchange data, and trimmed for this page. It is an illustration of the method on a listed company, not a recommendation, and the figures have moved since. Check anything that matters against the filings linked below.</p></div>
+
+  <div class="card" style="margin-bottom:18px">
+    <h4>1. Executive summary</h4>
+    <p class="why">{{ sample.company }} · {{ sample.sector }} · {{ sample.symbol }}</p>
+    <p style="margin:0 0 12px">{{ sample.summary }}</p>
+    <ul class="ticks">{% for t in sample.takeaways %}<li><svg><use href="#tick"/></svg><span>{{ t }}</span></li>{% endfor %}</ul>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <h4>2. Financial fundamentals</h4>
+    <p class="why">Each line carries the source it came from. "Cr" is crore, ten million rupees.</p>
+    <div class="checks">{% for label, value, src in sample.figures %}<div><span>{{ label }}</span><b>{{ value }} <span style="font-weight:400;color:var(--muted)">[{{ src }}]</span></b></div>{% endfor %}</div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <h4>3. Management statements against reported figures</h4>
+    <p class="why">What management said on earnings calls, quoted word for word, set beside what the next results showed. A quote that cannot be found in the document is marked, not passed off.</p>
+    <div style="display:grid;gap:12px">{% for g in sample.guidance %}
+      <div style="border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--paper)">
+        <div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-bottom:6px"><b style="font-size:14.5px">{{ g.topic }}</b>
+          <span class="pill {{ 'yes' if g.status in ('beat','met') else 'warn' }}">{{ g.status }}</span>
+          <span class="pill {{ 'yes' if g.found else 'no' }}">{{ 'quote found in the document' if g.found else 'quote not found, marked' }}</span></div>
+        <blockquote style="margin:0 0 8px;padding-left:12px;border-left:3px solid var(--line2);color:var(--muted);font-size:14.5px">&ldquo;{{ g.quote }}&rdquo; <span style="font-size:13px">{{ g.who }}, {{ g.date }}</span></blockquote>
+        <p style="margin:0;font-size:14.5px"><b>Then:</b> {{ g.result }} <span style="color:var(--muted);font-size:13px">[{{ g.src }}]</span></p>
+      </div>{% endfor %}
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <h4>4. Source citations</h4>
+    <p class="why">Every claim in the report cites a numbered source. These are the documents it read in full, with links to the filings.</p>
+    <div class="checks">{% for sid, title, who, url in sample.sources %}<div><span><b>[{{ sid }}]</b> {% if url %}<a href="{{ url }}" rel="noopener" target="_blank">{{ title }}</a>{% else %}{{ title }}{% endif %}</span><span style="color:var(--muted);text-align:right">{{ who }}</span></div>{% endfor %}</div>
+    <h4 style="margin-top:18px">Checks run by code after the AI wrote the report</h4>
+    <div class="checks">{% for label, value in sample.checks %}<div><span>{{ label }}</span><b>{{ value }}</b></div>{% endfor %}</div>
+  </div>
+
+  <div class="card">
+    <h4>5. Risk triggers</h4>
+    <p class="why">Measurable conditions that would change the read, tied to figures and never to a price target.</p>
+    <div class="trig">
+      <div><h5>The read improves if</h5><ul>{% for t in sample.improve %}<li>{{ t }}</li>{% endfor %}</ul></div>
+      <div><h5>The read weakens if</h5><ul>{% for t in sample.weaken %}<li>{{ t }}</li>{% endfor %}</ul></div>
+    </div>
+    <h5 style="margin:16px 0 6px;font:600 14px 'IBM Plex Sans',sans-serif">What we still do not know</h5>
+    <ul style="margin:0;padding-left:18px;font-size:14px;display:grid;gap:5px">{% for t in sample.unknown %}<li>{{ t }}</li>{% endfor %}</ul>
+  </div>
+
+  <p class="micro" style="margin-top:14px">Independent research built by software from public filings and exchange data, for information only. It is not investment advice, not an offer or solicitation, and it can be wrong. Written by {{ sample.model }} on {{ sample.as_of }}; the annual report was not read.</p>
+  <div class="cta" style="margin-top:18px">
+    <a class="btn btn-a" href="{{ "/analytics" if user else cta_href }}">{% if user %}Open Tenetfolio{% else %}<svg class="g"><use href="#goog"/></svg>Run a report on any stock{% endif %}</a>
   </div>
 </section>
 
