@@ -1,0 +1,7 @@
+<header class="nav"><div class="wrap">
+  <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--structure)"/><path d="M8 21l5-6 4 3 7-9" fill="none" stroke="#e0a34c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Tenetfolio</a>
+  <span class="sp"></span>
+  <a class="lk" href="/">Home</a><a class="lk" href="/features">Features</a><a class="lk" href="/#free-access">Free Access</a><a class="lk" href="/blog/how-to-analyse-stocks">Learn</a>
+  {% if user %}<a class="btn btn-a btn-sm" href="/analytics">Open Tenetfolio</a>
+  {% else %}<a class="lk" href="/login">Login</a><a class="btn btn-a btn-sm" href="{{ cta_href }}">Get Started Free</a>{% endif %}
+</div></header>

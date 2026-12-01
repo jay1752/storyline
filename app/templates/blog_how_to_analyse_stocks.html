@@ -15,11 +15,14 @@
   <meta property="og:title" content="How to Analyse a Stock Before Investing in India: A Practical Guide">
   <meta property="og:description" content="Six practical steps for reading an Indian company before you invest: what it sells, how it grows, what it owes, how well it uses capital, what management says, and what could prove you wrong.">
   <meta property="og:url" content="{{ site }}/blog/how-to-analyse-stocks">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="{{ site }}/static/img/home/report_top.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="{{ site }}/static/img/home/report_top.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="/static/css/home3.css?v={{ asset_version('css/home3.css') }}">
+  <link rel="stylesheet" href="/static/css/pub.css?v={{ asset_version('css/pub.css') }}">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232B4A45'/%3E%3Cpath d='M8 21l5-6 4 3 7-9' fill='none' stroke='%23E0A34C' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <script type="application/ld+json">{{ article_jsonld|safe }}</script>
   <style>
@@ -46,12 +49,7 @@
 </head>
 <body>
 {% set user = request.state.user %}
-<header class="nav"><div class="wrap">
-  <a class="logo" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--structure)"/><path d="M8 21l5-6 4 3 7-9" fill="none" stroke="#e0a34c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Tenetfolio</a>
-  <span class="sp"></span>
-  <a class="lk" href="/ai-stock-analysis">AI stock analysis</a>
-  <a class="btn btn-a btn-sm" href="{{ "/analytics" if user else cta_href }}">{% if user %}Open Tenetfolio{% else %}Sign in{% endif %}</a>
-</div></header>
+{% include "_pub_nav.html" %}
 
 <main><div class="wrap"><article class="post">
   <span class="eyebrow">Guide · Fundamental analysis</span>
@@ -124,12 +122,12 @@
   </ul>
   <p>What to look for:</p>
   <ul>
-    <li><b>Consistency.</b> A ROCE that stays well above the company's cost of borrowing for five to ten years is far more meaningful than one good year. Many investors use 15% as a rough bar for a non-financial company. Treat that as a starting filter, not a verdict.</li>
+    <li><b>Consistency.</b> A ROCE that stays well above the company's cost of borrowing for five to ten years is far more meaningful than one good year. Many investors use 15% as a rough bar for a non-financial company. Treat that as a starting filter, not a verdict. You can apply a bar like this across the market with a <a href="/stock-screener">stock screener</a>.</li>
     <li><b>Direction.</b> A falling ROCE while sales rise often means the company is buying growth with expensive capital.</li>
     <li><b>Be careful with extremes.</b> A ROCE of several hundred per cent usually means a tiny capital base, a loss-making year with negative capital, or a data problem. Look at the underlying numbers before trusting it.</li>
     <li><b>Compare like with like.</b> Return ratios differ by industry. Compare a company with its own peers, not with the market.</li>
   </ul>
-  <p>Valuation is a separate question from quality. A strong business can still be a poor purchase if the price already assumes years of flawless growth. A simple first check is to compare the P/E with the company's own history and with peers, and ask what growth the price implies.</p>
+  <p>Valuation is a separate question from quality. A strong business can still be a poor purchase if the price already assumes years of flawless growth. A simple first check is to compare the P/E with the company's own history and with peers, and ask what growth the price implies. A <a href="/stock-screener">stock screener</a> shows P/E, ROCE and debt for many companies side by side, so you can do that comparison in minutes.</p>
 
   <h2 id="documents">5. Read annual reports and earnings-call transcripts</h2>
   <p>This is the step most people skip, and where much of the real information sits. Everything is free: annual reports are on the company's investor page, and filings, results and transcripts are on the NSE and BSE announcement pages.</p>
@@ -162,6 +160,7 @@
     <li>"I will re-examine this if promoter pledging rises above 20%."</li>
     <li>"I will be more comfortable if debt-to-equity falls below 0.5 while sales keep growing."</li>
   </ul>
+  <p>Writing triggers is easy. Remembering to check them every quarter is the hard part, which is why <a href="/features#monitor">rule-based monitoring</a> that checks your holdings against your own numbers is useful.</p>
   <p>Put the date and your reasons in a note. When a trigger fires, you have already agreed with your calmer self what it means, so you can act on facts instead of on the price move of the day. Revisit the note after each quarterly result.</p>
 
   <h2>Putting it together</h2>
@@ -173,13 +172,18 @@
     <li>Read the annual report's key sections and the last two earnings calls, and note the promises.</li>
     <li>Write the risks and the measurable triggers that would change your mind.</li>
   </ol>
+  <p>Once you own more than a few stocks, add one more check: how much of your money sits in a single stock or sector. Diversification is about the whole portfolio, not one company, and <a href="/portfolio-analysis">portfolio analysis</a> shows your allocation and concentration at a glance.</p>
   <p>None of this makes an investment safe. Prices can fall even for excellent businesses, and a cheap-looking company can be cheap for a reason. The aim is narrower and more achievable: to buy knowing what you own, and to know in advance what would tell you that you were wrong.</p>
+
+  <div class="note" style="margin-top:34px"><b style="font-size:19px;display:block;margin-bottom:6px">Want to analyse stocks without doing everything manually?</b>
+    Use Tenetfolio to research stocks, analyse your portfolio and monitor investment risks with AI.<br>
+    <a class="btn btn-a" style="margin-top:12px;color:var(--on-structure)" href="{{ "/analytics" if user else cta_href }}">{% if user %}Open Tenetfolio{% else %}Get started for free{% endif %}</a>
+    <span style="display:block;font-size:13.5px;color:var(--muted);margin-top:8px">Free to start, no credit card required. Or see <a href="/features">everything it does</a>.</span></div>
 
   <p class="disc">This article is general education, not investment advice, and not a recommendation to buy or sell any security. Examples use made-up numbers. Tenetfolio is not a SEBI-registered investment adviser or research analyst. Ratios and thresholds mentioned are common rules of thumb and do not guarantee any outcome. Check company figures against the filings before you act.</p>
 </article></div></main>
 
-<footer><div class="wrap"><div>Tenetfolio is a research tool. It is not a SEBI-registered investment adviser or research analyst, and nothing on this page is investment advice.</div>
-<div><a href="/">Home</a> · <a href="/ai-stock-analysis">AI stock analysis</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></div></div></footer>
+{% include "_pub_footer.html" %}
 <script src="/static/js/pwa.js?v={{ asset_version('js/pwa.js') }}" defer></script>
 </body>
 </html>

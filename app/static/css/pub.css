@@ -1,0 +1,24 @@
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.badges span{display:inline-flex;align-items:center;gap:6px;font:500 13.5px "IBM Plex Sans",sans-serif;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px}
+.badges svg{width:14px;height:14px;color:var(--accent)}
+.cards4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.fcard{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:18px 18px 16px;text-decoration:none;color:inherit;transition:border-color .15s,transform .15s}
+.fcard:hover{border-color:var(--accent);transform:translateY(-2px)}
+.fcard h3{font:600 17px "IBM Plex Sans",sans-serif;margin:0}
+.fcard p{margin:0;font-size:14.5px;line-height:1.5;color:var(--muted)}
+.fcard span{margin-top:auto;padding-top:8px;font-size:14px;font-weight:500;color:var(--accent)}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.shots figure{margin:0}
+.shots figcaption{font-size:13.5px;color:var(--muted);margin-top:8px;line-height:1.45}
+.shots .frame img{width:100%;height:auto;display:block}
+.freegrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.freegrid .tile b{font-size:21px}
+.freegrid .tile em{display:inline-block;margin-top:6px;font:500 12px "IBM Plex Mono",monospace;color:var(--accent);font-style:normal;text-transform:uppercase;letter-spacing:.05em}
+.trustgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.trustgrid ul.plain,.card ul.plain{margin:0;padding-left:18px;display:grid;gap:7px;font-size:14.5px;line-height:1.5}
+.disclaimer{margin-top:14px;border-left:3px solid var(--accent);background:var(--panel);padding:12px 16px;border-radius:0 10px 10px 0;font-size:14.5px;line-height:1.55}
+.crumbs{font-size:13.5px;color:var(--muted);padding-top:22px}.crumbs a{color:var(--muted)}
+.rel{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}.rel a{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14.5px;color:var(--accent);font-weight:500;text-decoration:none;background:var(--panel)}
+.pubfoot a{white-space:nowrap}
+@media(max-width:900px){.cards4,.freegrid{grid-template-columns:repeat(2,1fr)}.shots{grid-template-columns:1fr}.trustgrid{grid-template-columns:1fr}}
+@media(max-width:520px){.cards4,.freegrid{grid-template-columns:1fr}}

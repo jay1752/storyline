@@ -56,6 +56,30 @@ async def sitemap():
         <priority>0.8</priority>
     </url>
     <url>
+        <loc>https://tenetfolio.com/features</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+    <url>
+        <loc>https://tenetfolio.com/portfolio-analysis</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+    <url>
+        <loc>https://tenetfolio.com/stock-screener</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+    <url>
+        <loc>https://tenetfolio.com/how-ai-usage-works</loc>
+        <lastmod>{today}</lastmod>
+        <changefreq>monthly</changefreq>
+        <priority>0.8</priority>
+    </url>
+    <url>
         <loc>https://tenetfolio.com/blog/how-to-analyse-stocks</loc>
         <lastmod>{today}</lastmod>
         <changefreq>monthly</changefreq>
