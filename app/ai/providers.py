@@ -366,7 +366,7 @@ def build_chain(user_id: int) -> list[dict]:
         m = build_model(user_id, prov, mod, role)
         if m is not None:
             chain.append({
-                "provider": prov, "model_name": mod, "role": role, "model": m,
+                "provider": prov, "model_name": mod, "role": role, "model": m, "platform": uses_platform_key(prov, key),
                 "label": f"{PROVIDERS[prov]['label'].split(' (')[0]} · {model_label(prov, mod)}",
                 "files": PROVIDERS[prov]["files"],
             })
@@ -442,6 +442,6 @@ def platform_chain() -> list[dict]:
     PLATFORM_GEMINI_MODEL only."""
     if not platform_available("gemini"):
         return []
-    return [{"provider": "gemini", "model_name": PLATFORM_GEMINI_MODEL, "role": "system",
+    return [{"provider": "gemini", "model_name": PLATFORM_GEMINI_MODEL, "role": "system", "platform": True,
              "label": f"Google Gemini · {model_label('gemini', PLATFORM_GEMINI_MODEL)}",
              "model": make_model("gemini", PLATFORM_GEMINI_MODEL, os.environ["GEMINI_API_KEY"])}]

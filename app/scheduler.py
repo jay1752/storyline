@@ -41,8 +41,8 @@ JOBS = {
         "desc": "A second pass over just the US stocks people track, later in the day, so a held stock is never a session behind the rest of the portfolio. Only adds sessions it does not have yet.",
     },
     "community_briefing": {
-        "label": "Community briefing", "source": "community_briefing", "hm": 7 * 60 + 30, "days": ALL_DAYS,
-        "desc": "The AI-written market briefing at the top of Community. After the US close, before India opens.",
+        "label": "Community briefing", "source": "community_briefing", "hm": 7 * 60 + 30, "days": (0,),
+        "desc": "The AI-written market briefing at the top of Community, once a week (Monday morning, before India opens). Weekly because it runs on the platform's own AI key.",
     },
     "fx_usd_inr": {
         "label": "USD/INR exchange rate", "source": "fx_usd_inr", "every": 60, "hm": 0, "days": ALL_DAYS,

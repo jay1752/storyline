@@ -1,0 +1,62 @@
+{% set f = o.fmt %}
+<form class="au-bar" hx-get="/admin/tab/aicost" hx-target="#admin-tab" hx-swap="innerHTML" hx-trigger="change">
+  <select name="days" class="form-input" aria-label="Period">{% for d, l in ((7, '7 days'), (30, '30 days'), (90, '90 days')) %}<option value="{{ d }}" {{ 'selected' if d == o.days else '' }}>{{ l }}</option>{% endfor %}</select>
+</form>
+
+<div class="kpi-grid">
+  <div class="kpi"><span class="kpi-label">AI calls on our key</span><span class="kpi-value">{{ o.total.calls }}</span><span class="kpi-sub">last {{ o.days }} days</span></div>
+  <div class="kpi"><span class="kpi-label">Tokens</span><span class="kpi-value">{{ f(o.total.tin + o.total.tout) }}</span><span class="kpi-sub">{{ f(o.total.tin) }} in · {{ f(o.total.tout) }} out</span></div>
+  <div class="kpi"><span class="kpi-label">Cost at list price</span><span class="kpi-value">${{ '%.2f'|format(o.total.cost) }}</span><span class="kpi-sub">{% if o.inr %}≈ ₹{{ '{:,.0f}'.format(o.total.cost * o.inr) }}{% endif %}</span></div>
+  <div class="kpi"><span class="kpi-label">Monthly run rate</span><span class="kpi-value">${{ '%.2f'|format(o.run_rate) }}</span><span class="kpi-sub">this period's usage × 30 days</span></div>
+  <div class="kpi"><span class="kpi-label">Most the limits allow</span><span class="kpi-value">${{ '%.2f'|format(o.ceiling) }}</span><span class="kpi-sub">a month{% if o.inr %} · ≈ ₹{{ '{:,.0f}'.format(o.ceiling * o.inr) }}{% endif %}</span></div>
+  <div class="kpi"><span class="kpi-label">Users' own keys</span><span class="kpi-value">{{ f(o.own.tin + o.own.tout) }}</span><span class="kpi-sub">{{ o.own.calls }} calls · cost us nothing</span></div>
+</div>
+<p class="section-note">List price: Gemini 3.1 Flash-Lite, ${{ o.price_in }} per 1M input tokens and ${{ o.price_out }} per 1M output tokens (Gemini API standard tier, checked 1 Dec 2026). Our key is on the free tier, so what we actually pay today is zero: this is what the same usage would cost on a paid tier.
+{% if o.tracking_since %}Usage is logged from {{ o.tracking_since[:10] }}.{% else %}Nothing has been logged yet: figures below the first table use assumed averages until calls come in.{% endif %}</p>
+
+<section class="card au-card">
+  <h3 class="card-title">By feature <span class="section-note">our key only</span></h3>
+  <div class="table-wrap"><table class="fin au-table">
+    <thead><tr><th>Feature</th><th>Calls</th><th>Avg in / out</th><th>Input</th><th>Output</th><th>Cost</th><th>Stopped by a limit</th></tr></thead>
+    <tbody>{% for r in o.by_feature %}
+      <tr><td>{{ r.label }}</td><td>{{ r.calls }}</td><td>{% if r.calls %}{{ f(r.avg_in) }} / {{ f(r.avg_out) }}{% else %}—{% endif %}</td><td>{{ f(r.tin) }}</td><td>{{ f(r.tout) }}</td><td>${{ '%.3f'|format(r.cost) }}</td><td>{{ r.blocked or '—' }}</td></tr>
+    {% endfor %}</tbody></table></div>
+</section>
+
+<section class="card au-card">
+  <h3 class="card-title">Limits in force <span class="section-note">for people on our key; anyone with their own key is not limited</span></h3>
+  <div class="table-wrap"><table class="fin au-table"><tbody>{% for k, v in o.limits %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+<section class="card au-card">
+  <h3 class="card-title">What the limits allow at most, per month</h3>
+  <p class="section-note">{{ o.platform_users }} of {{ o.n_users }} users have no key of their own; {{ o.positions }} active tracked stocks. "Measured" uses the average tokens per call logged so far (at least 5 calls); "assumed" is a guess until data comes in.</p>
+  <div class="table-wrap"><table class="fin au-table">
+    <thead><tr><th>Feature</th><th>Basis</th><th>Calls</th><th>In / out per call</th><th>Cost</th><th>Average from</th></tr></thead>
+    <tbody>{% for r in o.scen %}
+      <tr><td>{{ r.name }}</td><td class="row-sub">{{ r.note }}</td><td>{{ r.calls }}</td><td>{{ f(r.tin) }} / {{ f(r.tout) }}</td><td>${{ '%.2f'|format(r.cost) }}</td><td>{{ r.basis }}</td></tr>
+    {% endfor %}
+      <tr><td><b>Total</b></td><td></td><td></td><td></td><td><b>${{ '%.2f'|format(o.ceiling) }}</b></td><td></td></tr>
+    </tbody></table></div>
+</section>
+
+<section class="card au-card">
+  <h3 class="card-title">By day <span class="section-note">tokens on our key</span></h3>
+  <div class="au-funnel">
+    {% for d in o.by_day %}<div class="au-fr"><span>{{ d.day }}</span><div class="au-fb"><div style="width: {{ d.pct }}%"></div></div><span class="au-n">{{ f(d.tokens) }} · ${{ '%.3f'|format(d.cost) }}</span></div>
+    {% else %}<p class="stub">No calls logged in this period.</p>{% endfor %}
+  </div>
+</section>
+
+<div class="au-two">
+<section class="card au-card">
+  <h3 class="card-title">By model</h3>
+  <div class="table-wrap"><table class="fin au-table"><thead><tr><th>Model</th><th>Calls</th><th>Tokens</th><th>Cost</th></tr></thead>
+    <tbody>{% for r in o.by_model %}<tr><td>{{ r.model }}</td><td>{{ r.calls }}</td><td>{{ f(r.tin + r.tout) }}</td><td>${{ '%.3f'|format(r.cost) }}</td></tr>{% else %}<tr><td colspan="4"><span class="stub">None yet.</span></td></tr>{% endfor %}</tbody></table></div>
+</section>
+<section class="card au-card">
+  <h3 class="card-title">Top users on our key</h3>
+  <div class="table-wrap"><table class="fin au-table"><thead><tr><th>User</th><th>Calls</th><th>Tokens</th><th>Cost</th></tr></thead>
+    <tbody>{% for r in o.top_users %}<tr><td>{{ r.email }}</td><td>{{ r.calls }}</td><td>{{ f(r.tin + r.tout) }}</td><td>${{ '%.3f'|format(r.cost) }}</td></tr>{% else %}<tr><td colspan="4"><span class="stub">None yet.</span></td></tr>{% endfor %}</tbody></table></div>
+</section>
+</div>

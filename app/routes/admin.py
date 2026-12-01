@@ -77,7 +77,7 @@ def _fetch_runs(conn, q: Optional[str] = None, cap: int = 25):
     return conn.execute("SELECT * FROM ingestion_runs ORDER BY id DESC LIMIT ?", (cap,)).fetchall()
 
 
-TABS = [("ingestion", "Data ingestion"), ("users", "Users"), ("rules", "Platform rules")]
+TABS = [("ingestion", "Data ingestion"), ("users", "Users"), ("aicost", "AI cost"), ("rules", "Platform rules")]
 
 
 @router.get("/admin", response_class=HTMLResponse)
@@ -124,6 +124,13 @@ def admin_tab_rules(request: Request):
     with get_users_conn() as u:
         ctx = {"defs": fw.DEFS, "platform": fw.platform_layers(u), "story_defs": fw.STORY_DEFS, "sizing_defs": fw.SIZING_DEFS, "story_platform": fw.story_platform_layers(u)}
     return templates.TemplateResponse("_admin_tab_rules.html", {"request": request, **ctx})
+
+
+@router.get("/admin/tab/aicost", response_class=HTMLResponse)
+def admin_tab_aicost(request: Request, days: int = 30):
+    from app.ai import cost_report
+    o = cost_report.overview(days if days in (7, 30, 90) else 30)
+    return templates.TemplateResponse("_admin_tab_aicost.html", {"request": request, "o": o})
 
 
 @router.get("/admin/tab/users", response_class=HTMLResponse)

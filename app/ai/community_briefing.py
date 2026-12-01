@@ -23,6 +23,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from app.ai import limits
 from app.ai.providers import platform_chain
 from app.db import get_users_conn
 
@@ -261,7 +262,9 @@ def _generate_narrative(system: str, user: str) -> tuple[str | None, str | None]
     for link in platform_chain():
         try:
             agent = Agent(model=link["model"], system_prompt=system)
-            text = str(agent.run_sync(user).output).strip()
+            res = agent.run_sync(user)
+            limits.record("briefing", link, res.usage())
+            text = str(res.output).strip()
             text = _tidy(re.sub(r"^```(?:markdown)?\s*|\s*```$", "", text).strip())
             if _valid_narrative(text):
                 return text, link["label"]

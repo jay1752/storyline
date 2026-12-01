@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic_ai import Agent
 from pydantic_ai.messages import BinaryContent, ModelMessagesTypeAdapter, PartDeltaEvent, PartStartEvent, TextPart, TextPartDelta
 
+from app.ai import limits
 from app import positions as positions_mod
 from app.ai.agent import agent, proposals_created, tools_used
 from app.ai import errors
@@ -113,6 +114,7 @@ async def _run_events(prompt, model, message_history, instructions):
                     first = False
                     emitted = True
                     yield "text", text
+        yield "usage", run.usage()
         yield "done", run.result.all_messages()
 
 
@@ -232,6 +234,14 @@ async def _stream(user_id: int, message: str, history_json: str | None, page: st
         label = PROVIDERS.get(s["provider"], {}).get("label", s["provider"])
         yield _sse("error", f"No API key for {label}. Add one in AI settings (or pick a provider that has one).")
         return
+    if chain and chain[0].get("platform") and limits.chat_tokens_this_week(user_id) >= limits.CHAT_WEEKLY_TOKENS:
+        # on our key: the week's allowance is spent. A model on the user's own key (a fallback) still works.
+        own = [c for c in chain if not c.get("platform")]
+        if not own:
+            limits.record("chat", chain[0], None, user_id, status="blocked")
+            yield _sse("error", f"You've used this week's {limits.CHAT_WEEKLY_TOKENS:,} free chat tokens on the platform's AI key. It resets on Monday. " + limits.OWN_KEY_HINT)
+            return
+        chain = own
     if upload is not None:
         filename, data = upload
         try:
@@ -278,7 +288,9 @@ async def _stream(user_id: int, message: str, history_json: str | None, page: st
             try:
                 history = None
                 async for kind, val in _run_events(prompt, link["model"], message_history, instructions):
-                    if kind == "text":
+                    if kind == "usage":
+                        limits.record("chat", link, val, user_id)
+                    elif kind == "text":
                         if not announced:
                             announced = True
                             yield _sse(None, {"type": "model", "label": link["label"], "fallback": link["role"] == "fallback"})

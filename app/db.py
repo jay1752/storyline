@@ -420,6 +420,23 @@ CREATE INDEX IF NOT EXISTS idx_research_pos ON research_reports(position_id, id)
 
 -- Admin overrides for the in-app scheduler's jobs (time/days/on-off). A row exists only where an admin changed
 -- something; deleting it restores the defaults in app/scheduler.py JOBS.
+-- Every AI call that reached a model (app/ai/limits.py): who, which feature, which model, whose key and the tokens, so cost can be shown in
+-- Platform admin and the per-user limits can be enforced. status 'blocked' = a limit stopped the request (no tokens). Timestamps are UTC.
+CREATE TABLE IF NOT EXISTS ai_usage (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts            TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    user_id       INTEGER,                              -- NULL = a system job (the community briefing)
+    feature       TEXT NOT NULL,                        -- chat | story | research | briefing
+    provider      TEXT,
+    model         TEXT,
+    key_kind      TEXT NOT NULL DEFAULT 'platform',     -- platform (our key, our cost) | own (the user's key)
+    input_tokens  INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    status        TEXT NOT NULL DEFAULT 'ok'            -- ok | blocked
+);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_ts ON ai_usage(ts);
+CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage(user_id, feature, ts);
+
 CREATE TABLE IF NOT EXISTS job_settings (
     key         TEXT PRIMARY KEY,
     enabled     INTEGER NOT NULL DEFAULT 1,

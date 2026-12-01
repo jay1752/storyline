@@ -28,6 +28,7 @@ from app import framework as framework_rules
 from app.ai import status as rule_status
 from app.ai.checklist import evaluate_framework
 from app.ai.news import company_news
+from app.ai import limits
 from app.ai.providers import build_chain
 from app.journal import entries as journal_entries, rule_flags
 from app.auth.middleware import current_user_id
@@ -545,7 +546,7 @@ def _structured_output_problem(e: Exception) -> bool:
                                 "validation error", "does not support tool", "no endpoints found that support", "tool use"))
 
 
-def _generate(chain: list[dict], prompt: str, system: str | None = None) -> tuple[Analysis, dict]:
+def _generate(chain: list[dict], prompt: str, system: str | None = None, user_id: int | None = None) -> tuple[Analysis, dict]:
     """Walk the user's model chain; transient errors get retries, anything else moves to the next model."""
     from pydantic_ai import Agent, PromptedOutput
 
@@ -565,6 +566,7 @@ def _generate(chain: list[dict], prompt: str, system: str | None = None) -> tupl
                         raise
                     logger.info("insights: %s can't do tool-call output (%s); retrying as prompted JSON", link["label"], type(first).__name__)
                     result = Agent(model=link["model"], system_prompt=system or SYSTEM_PROMPT, output_type=PromptedOutput(Analysis)).run_sync(prompt)
+                limits.record("story", link, result.usage(), user_id)
                 return result.output, link
             except Exception as e:  # noqa: BLE001
                 logger.warning("insights: %s failed (attempt %d): %s: %s", link["label"], attempt + 1, type(e).__name__, str(e)[:200])
@@ -651,7 +653,7 @@ def _analyse(user_id: int, position_id: int, trigger: str) -> None:
         ctx = _gather(u, pos)
         today = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%A %d %B %Y")
         prompt_text = _prompt(ctx, today)
-        analysis, link = _generate(chain, prompt_text, ctx.get("system"))
+        analysis, link = _generate(chain, prompt_text, ctx.get("system"), user_id)
         st = ctx["status"]
         analysis.verdict = st["code"]  # the status is decided in code from the user's rules; the model only explains it
         analysis.speed2.status = st["speed2"]["status"]
@@ -717,6 +719,8 @@ def run_insights_for_user(user_id: int, progress=None, trigger: str = "daily", s
             plan = framework_rules.story_plan(u, user_id)
             positions = framework_rules.story_select(plan, positions)
             days = {r["id"]: framework_rules.story_days(plan["over"].get(r["symbol"])) for r in positions}  # weekly or monthly, per stock
+            if limits.on_platform_key(user_id):  # on our key a story is monthly, whatever an older setting says: weekly needs the user's own key
+                days = {pid: limits.STORY_DAYS_PLATFORM for pid in days}
     if trigger == "daily" and not positions:
         return 0
     if not build_chain(user_id):

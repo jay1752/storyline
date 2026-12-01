@@ -268,6 +268,10 @@ def management_analyze(request: Request, position_id: int):
         return JSONResponse({"error": "This stock was analysed a moment ago — give it a couple of minutes."}, status_code=429)
     if today >= MANUAL_PER_DAY:
         return JSONResponse({"error": f"You've used today's {MANUAL_PER_DAY} manual analyses. The daily job still runs automatically."}, status_code=429)
+    from app.ai import limits
+    if limits.on_platform_key(user_id) and limits.story_ran_recently(user_id, position_id):
+        limits.record("story", {"platform": True}, None, user_id, status="blocked")
+        return JSONResponse({"error": "On the platform's AI key a stock gets one story a month, and this one already has it. " + limits.OWN_KEY_HINT, "need_key": True}, status_code=402)
     run_id, created = queue_run(user_id, position_id, "manual")
     if created:
         enqueue_position_analysis(run_id)
@@ -299,6 +303,10 @@ async def research_start(request: Request, position_id: int):
             return JSONResponse({"error": "That stock isn't in your tracked list."}, status_code=404)
     if not build_chain(user_id):
         return JSONResponse({"error": "Add an AI key in AI settings first: the report is written by an AI model."}, status_code=400)
+    from app.ai import limits
+    if limits.on_platform_key(user_id) and limits.research_this_month(user_id) >= limits.RESEARCH_PER_MONTH:
+        limits.record("research", {"platform": True}, None, user_id, status="blocked")
+        return JSONResponse({"error": f"On the platform's AI key you get {limits.RESEARCH_PER_MONTH} deep research report a month, and this month's is used. It resets on the 1st. " + limits.OWN_KEY_HINT, "need_key": True}, status_code=402)
     if research.used_today(user_id) >= research.MANUAL_PER_DAY:
         return JSONResponse({"error": f"You've started today's {research.MANUAL_PER_DAY} reports. Try again tomorrow."}, status_code=429)
     try:

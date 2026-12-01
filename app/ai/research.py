@@ -28,6 +28,7 @@ from app.ai import errors, textcheck
 from app.ai.textcheck import BANNED, DRIVER_TABLE, banned_in
 from app import framework as framework_rules
 from app.ai.insights_engine import AnalysisError, _gather
+from app.ai import limits
 from app.ai.providers import build_chain
 from app.auth.middleware import current_user_id
 from app.db import get_market_conn, get_users_conn
@@ -536,7 +537,7 @@ WRITE THE REPORT with these sections, in this order, using these keys:
 Then valuation_read (2 to 4 sentences: where the price sits against its own history and the peers, and what the price already seems to expect; no target), upgrade_if, downgrade_if and unknowns."""
 
 
-def _generate(chain: list[dict], prompt: str, system: str) -> tuple[Report, dict]:
+def _generate(chain: list[dict], prompt: str, system: str, user_id: int | None = None) -> tuple[Report, dict]:
     from pydantic_ai import Agent, PromptedOutput
 
     if not chain:
@@ -552,6 +553,7 @@ def _generate(chain: list[dict], prompt: str, system: str) -> tuple[Report, dict
                     if not any(w in t for w in ("tool_use_failed", "tool call validation", "did not match schema", "unexpectedmodelbehavior", "validation error", "does not support tool", "tool use")):
                         raise
                     result = Agent(model=link["model"], system_prompt=system, output_type=PromptedOutput(Report)).run_sync(prompt)
+                limits.record("research", link, result.usage(), user_id)
                 return result.output, link
             except Exception as e:  # noqa: BLE001
                 logger.warning("research: %s failed (attempt %d): %s: %s", link["label"], attempt + 1, type(e).__name__, str(e)[:200])
@@ -683,7 +685,7 @@ def execute_research(report_id: int) -> None:
                 raise AnalysisError("That tracked stock no longer exists.")
             d, meta = build_dossier(row["user_id"], pos, row["rule_set_id"])
             today = datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%A %d %B %Y")
-            rep, link = _generate(chain, build_prompt(d, meta, today), system_prompt(meta))
+            rep, link = _generate(chain, build_prompt(d, meta, today), system_prompt(meta), row["user_id"])
             model = link["label"]
             payload = finalise(rep, d, meta)
             try:
