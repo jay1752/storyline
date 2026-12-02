@@ -434,6 +434,18 @@ CREATE TABLE IF NOT EXISTS ai_usage (
     output_tokens INTEGER NOT NULL DEFAULT 0,
     status        TEXT NOT NULL DEFAULT 'ok'            -- ok | blocked
 );
+-- Pro plan payments (app/billing.py): one row per Razorpay order. amount is in paise and fixed when the order is made, never taken from the browser.
+CREATE TABLE IF NOT EXISTS payments (
+    order_id   TEXT PRIMARY KEY,
+    user_id    INTEGER NOT NULL,
+    months     INTEGER NOT NULL,
+    amount     INTEGER NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'created',   -- created | paid
+    payment_id TEXT,
+    created_at TEXT NOT NULL,
+    paid_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_payments_user ON payments(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_ts ON ai_usage(ts);
 CREATE INDEX IF NOT EXISTS idx_ai_usage_user ON ai_usage(user_id, feature, ts);
 
@@ -838,6 +850,8 @@ def init_db() -> None:
             u.execute("ALTER TABLE users ADD COLUMN google_sub TEXT")  # Google account id (OIDC `sub`) for "Sign in with Google"
         if "import_consent_at" not in {row["name"] for row in u.execute("PRAGMA table_info(users)").fetchall()}:
             u.execute("ALTER TABLE users ADD COLUMN import_consent_at TEXT")  # first time the user sent a statement, after seeing the processing notice
+        if "paid_until" not in {row["name"] for row in u.execute("PRAGMA table_info(users)").fetchall()}:
+            u.execute("ALTER TABLE users ADD COLUMN paid_until TEXT")  # Pro plan: ISO time the paid period ends (app/billing.py)
         if "welcomed_at" not in {row["name"] for row in u.execute("PRAGMA table_info(users)").fetchall()}:
             u.execute("ALTER TABLE users ADD COLUMN welcomed_at TEXT")  # first visit to the /welcome getting-started page
         if "guide_dismissed_at" not in {row["name"] for row in u.execute("PRAGMA table_info(users)").fetchall()}:

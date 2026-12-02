@@ -234,12 +234,13 @@ async def _stream(user_id: int, message: str, history_json: str | None, page: st
         label = PROVIDERS.get(s["provider"], {}).get("label", s["provider"])
         yield _sse("error", f"No API key for {label}. Add one in AI settings (or pick a provider that has one).")
         return
-    if chain and chain[0].get("platform") and limits.chat_tokens_this_week(user_id) >= limits.CHAT_WEEKLY_TOKENS:
-        # on our key: the week's allowance is spent. A model on the user's own key (a fallback) still works.
+    block = limits.chat_block_reason(user_id) if chain and chain[0].get("platform") else None
+    if block:
+        # on our key: this week's or today's allowance is spent. A model on the user's own key (a fallback) still works.
         own = [c for c in chain if not c.get("platform")]
         if not own:
             limits.record("chat", chain[0], None, user_id, status="blocked")
-            yield _sse("error", f"You've used this week's {limits.CHAT_WEEKLY_TOKENS:,} free chat tokens on the platform's AI key. It resets on Monday. " + limits.OWN_KEY_HINT)
+            yield _sse("error", block)
             return
         chain = own
     if upload is not None:

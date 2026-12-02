@@ -35,6 +35,16 @@ router = APIRouter()
 _MODEL_ID = re.compile(r"^[A-Za-z0-9._:/@+\-]{1,120}$")
 
 
+def _plan_card(user_id: int) -> dict:
+    """Free or Pro, and what has been used of the platform-key allowance (shown on the Settings page)."""
+    from app import billing
+    from app.ai import limits
+    try:
+        return {**limits.usage_summary(user_id), "paid_until": billing.status(user_id)["paid_until"], "on_platform": limits.on_platform_key(user_id)}
+    except Exception:  # noqa: BLE001 - never break the settings page over a usage count
+        return {}
+
+
 @router.get("/settings", response_class=HTMLResponse)
 def settings_screen(request: Request, saved: str | None = None, error: str | None = None):
     user_id = request.state.user_id
@@ -50,6 +60,7 @@ def settings_screen(request: Request, saved: str | None = None, error: str | Non
             "saved_keys": sorted(saved_key_providers(user_id)),
             "saved": saved,
             "error": error,
+            "plan": _plan_card(user_id),
         },
     )
 

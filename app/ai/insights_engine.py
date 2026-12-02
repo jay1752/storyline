@@ -719,8 +719,11 @@ def run_insights_for_user(user_id: int, progress=None, trigger: str = "daily", s
             plan = framework_rules.story_plan(u, user_id)
             positions = framework_rules.story_select(plan, positions)
             days = {r["id"]: framework_rules.story_days(plan["over"].get(r["symbol"])) for r in positions}  # weekly or monthly, per stock
-            if limits.on_platform_key(user_id):  # on our key a story is monthly, whatever an older setting says: weekly needs the user's own key
-                days = {pid: limits.STORY_DAYS_PLATFORM for pid in days}
+            if limits.on_platform_key(user_id):  # on our key: Free is monthly for up to 10 stocks, whatever an older setting says; Pro may have weekly, up to 50
+                c = limits.caps(user_id)
+                positions = positions[: c["story_auto_max"]]
+                if not c["story_weekly"]:
+                    days = {pid: limits.STORY_DAYS_PLATFORM for pid in days}
     if trigger == "daily" and not positions:
         return 0
     if not build_chain(user_id):

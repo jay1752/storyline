@@ -13,6 +13,24 @@
 {% if saved %}<div class="alert" role="status"><svg class="icon icon-sm"><use href="#i-check"/></svg> Settings saved.</div>{% endif %}
 {% if error %}<p class="form-error" role="alert">{{ error }}</p>{% endif %}
 
+{% if plan %}
+<section class="card" id="plan-card">
+  <div class="card-head"><h2 class="card-title">Your plan: {{ 'Pro' if plan.plan == 'pro' else 'Free' }}</h2>
+    <span class="section-note">{% if plan.plan == 'pro' %}{% if plan.paid_until %}Pro until {{ plan.paid_until }}{% else %}Pro{% endif %}{% else %}AI allowance on the platform's key{% endif %}</span></div>
+  <div class="card-body">
+    {% if not plan.on_platform %}<p class="muted">Your AI runs on your own key, so these limits do not apply to you.</p>{% endif %}
+    <table class="table" style="max-width:560px">
+      <tr><td>AI chat, this week</td><td>{{ '{:,}'.format(plan.chat_week) }} of {{ '{:,}'.format(plan.caps.chat_week) }} tokens</td></tr>
+      <tr><td>AI chat, today</td><td>{{ '{:,}'.format(plan.chat_day) }} of {{ '{:,}'.format(plan.caps.chat_day) }} tokens</td></tr>
+      <tr><td>Deep research, this month</td><td>{{ plan.research_month }} of {{ plan.caps.research_month }}</td></tr>
+      <tr><td>Stories run by hand, this month</td><td>{{ plan.story_month }} of {{ plan.caps.story_manual_month }}</td></tr>
+      <tr><td>Automatic stories</td><td>{{ 'Weekly' if plan.caps.story_weekly else 'Monthly' }}, up to {{ plan.caps.story_auto_max }} stocks</td></tr>
+    </table>
+    <p style="margin-top:12px"><a class="btn btn-primary" href="/pricing">{{ 'Add more Pro time' if plan.plan == 'pro' else 'Upgrade to Pro, ₹299 a month' }}</a></p>
+  </div>
+</section>
+{% endif %}
+
 <script id="ai-registry" type="application/json">{{ registry | tojson }}</script>
 <script id="ai-state" type="application/json">{{ {"settings": {"provider": settings.provider, "model": settings.model_name, "use_platform_default": settings.use_platform_default, "fallback_provider": settings.fallback_provider, "fallback_model": settings.fallback_model}, "saved": saved_keys} | tojson }}</script>
 

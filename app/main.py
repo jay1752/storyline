@@ -11,6 +11,7 @@ from app.db import ensure_platform_admin, get_market_conn, get_users_conn, init_
 from app import memtrim
 from app.ingestion.runner import start_worker
 from app.scheduler import start_scheduler
+from app import billing as billing_routes
 from app.routes import activity as activity_routes, admin, alerts as alerts_routes, analytics, auth, chat, community, framework, google_auth, guide, home, legal, management, portfolio, profile, pwa, returns as returns_routes, search, seo, settings, welcome
 from app.tracking import already_tracked, create_tracked_position
 
@@ -114,6 +115,7 @@ app.include_router(activity_routes.router)
 app.include_router(home.router)
 app.include_router(legal.router)
 app.include_router(seo.router)
+app.include_router(billing_routes.router)
 app.include_router(analytics.router)
 app.include_router(management.router)
 app.include_router(portfolio.router)

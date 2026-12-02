@@ -92,8 +92,8 @@ async def stock_rules_save(request: Request, position_id: int):
                 return _err("Stock not found.", 404)
             if d.get("key") == fw.STORY_STOCK_KEY and str(d.get("value")) in ("1", "1.0", "7", "7.0"):
                 from app.ai import limits
-                if limits.on_platform_key(request.state.user_id):
-                    return _err("Weekly stories use more AI than the platform's key covers: stories are monthly on it. " + limits.OWN_KEY_HINT, 402)
+                if limits.on_platform_key(request.state.user_id) and not limits.caps(request.state.user_id)["story_weekly"]:
+                    return _err("Weekly stories are part of Pro: on the free allowance stories are monthly. " + limits.upgrade_hint(request.state.user_id), 402)
             fw.save(u, "stock", request.state.user_id, sym, d.get("key"), d.get("value"), bool(d.get("enabled", True)))
             u.commit()
     except fw.RuleError as e:

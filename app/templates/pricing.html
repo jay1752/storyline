@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pricing | Tenetfolio</title>
+  <meta name="description" content="Tenetfolio is free to start. Tenetfolio Pro raises the AI allowance: 30 deep research reports a month, weekly stories on up to 50 stocks and 100,000 chat tokens a week, for ₹299 a month.">
+    <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#12261F">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  {% set og_path = "/pricing" %}{% set og_title = "Pricing | Tenetfolio" %}{% set og_desc = "Free to start. Pro raises the AI allowance for ₹299 a month." %}
+  {% include "_pub_og.html" %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="/static/css/home3.css?v={{ asset_version('css/home3.css') }}">
+  <link rel="stylesheet" href="/static/css/pub.css?v={{ asset_version('css/pub.css') }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232B4A45'/%3E%3Cpath d='M8 21l5-6 4 3 7-9' fill='none' stroke='%23E0A34C' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+    .pr-wrap{max-width:980px;margin:0 auto;padding:48px 20px 72px}
+    .pr-wrap h1{margin-bottom:18px}
+    .pr-plans{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:28px}
+    .pr-card{border:1px solid var(--line,#d9d6cc);border-radius:14px;padding:26px;background:#fff}
+    .pr-card.pro{border:2px solid var(--structure,#2B4A45)}
+    .pr-card h2{margin:0 0 4px;font-size:1.4rem}
+    .pr-price{font-family:"Newsreader",serif;font-size:2.4rem;margin:8px 0 2px}
+    .pr-price small{font-size:1rem;color:#6b6a63}
+    .pr-card ul{list-style:none;padding:0;margin:18px 0 0}
+    .pr-card li{padding:7px 0;border-top:1px solid #ece9df;display:flex;justify-content:space-between;gap:12px;font-size:.95rem}
+    .pr-card li span:last-child{font-weight:600;text-align:right}
+    .pr-buy{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 6px}
+    .pr-buy button{border:1px solid var(--structure,#2B4A45);background:#fff;border-radius:10px;padding:12px 8px;cursor:pointer;font:inherit}
+    .pr-buy button:hover{background:#f3f1e8}
+    .pr-buy b{display:block;font-size:1.1rem}
+    .pr-buy small{color:#6b6a63}
+    .pr-note{font-size:.88rem;color:#6b6a63;margin-top:10px}
+    .pr-msg{margin-top:10px;font-size:.92rem}
+    .pr-msg.err{color:#a1342a}.pr-msg.ok{color:#1f6b4a}
+    .pr-faq{margin-top:44px}.pr-faq h3{margin:22px 0 4px;font-size:1.05rem}.pr-faq p{margin:0;color:#4a4943}
+    @media(max-width:760px){.pr-plans{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+{% include "_pub_nav.html" %}
+<main class="pr-wrap">
+  <span class="eyebrow">Pricing</span>
+  <h1 style="margin-top:12px">Free to start. Pro when you use AI heavily.</h1>
+  <p class="lede">Everything that does not use AI (the screener, your rules, portfolio, monitoring and alerts) is free with no limit. Pro raises the allowance for the AI features, which cost real money to run. Bring your own AI key and neither plan's limits apply to you.</p>
+
+  <div class="pr-plans">
+    <section class="pr-card">
+      <h2>Free</h2>
+      <div class="pr-price">₹0</div>
+      <div class="pr-note" style="margin:0">No card needed.</div>
+      <ul>
+        <li><span>AI chat</span><span>{{ '{:,}'.format(plans.free.chat_week) }} tokens a week</span></li>
+        <li><span>Deep research reports</span><span>{{ plans.free.research_month }} a month</span></li>
+        <li><span>Stories, run by hand</span><span>{{ plans.free.story_manual_month }} a month</span></li>
+        <li><span>Stories, automatic</span><span>Monthly, up to {{ plans.free.story_auto_max }} stocks</span></li>
+        <li><span>Screener, rules, portfolio, alerts</span><span>Included</span></li>
+      </ul>
+      <p style="margin-top:20px">{% if user %}<a class="btn btn-o" href="/analytics">Open Tenetfolio</a>{% else %}<a class="btn btn-o" href="{{ cta_href }}">Get Started Free</a>{% endif %}</p>
+    </section>
+
+    <section class="pr-card pro" id="pro">
+      <h2>Pro</h2>
+      <div class="pr-price">₹299 <small>a month, taxes included</small></div>
+      <div class="pr-note" style="margin:0">Prepaid. It does not renew by itself.</div>
+      <ul>
+        <li><span>AI chat</span><span>{{ '{:,}'.format(plans.pro.chat_week) }} tokens a week</span></li>
+        <li><span>Deep research reports</span><span>{{ plans.pro.research_month }} a month</span></li>
+        <li><span>Stories, run by hand</span><span>{{ plans.pro.story_manual_month }} a month</span></li>
+        <li><span>Stories, automatic</span><span>Weekly, up to {{ plans.pro.story_auto_max }} stocks</span></li>
+        <li><span>Screener, rules, portfolio, alerts</span><span>Included</span></li>
+      </ul>
+      {% if st and st.plan == 'pro' %}
+        <p class="pr-msg ok">You have Pro{% if st.paid_until %} until {{ st.paid_until }} ({{ st.days_left }} day{{ '' if st.days_left == 1 else 's' }} left). Buy again to add more time.{% else %}.{% endif %}</p>
+      {% endif %}
+      {% if not billing_on %}
+        <p class="pr-note">Payments are not switched on yet. Check back soon.</p>
+      {% else %}
+        <div class="pr-buy">
+          {% for o in options %}<button type="button" data-months="{{ o.months }}"><b>₹{{ '{:,}'.format(o.price) }}</b>{{ o.months }} month{{ '' if o.months == 1 else 's' }}<br><small>{% if o.months > 1 %}₹{{ o.per_month }} a month{% else %}&nbsp;{% endif %}</small></button>{% endfor %}
+        </div>
+        <div id="pr-msg" class="pr-msg" role="status"></div>
+      {% endif %}
+    </section>
+  </div>
+
+  <p class="pr-note">Per-day caps also apply to Pro (chat {{ '{:,}'.format(plans.pro.chat_day) }} tokens, {{ plans.pro.research_day }} research reports and {{ plans.pro.story_manual_day }} manual stories a day) so one busy day cannot use the month. Unused allowance does not carry over. A token is a small piece of text, about three-quarters of a word, and both your question and the answer count.</p>
+
+  <section class="pr-faq">
+    <h2>Questions</h2>
+    <h3>Does the plan renew by itself?</h3><p>No. You pay for 1, 3 or 12 months up front, by UPI, card or netbanking through Razorpay. Buying again adds to the time you have left. Nothing is charged later.</p>
+    <h3>What if I run out?</h3><p>The app tells you which limit you reached and when it resets. You can also add your own AI key in AI settings and use it without these limits, paying your provider directly.</p>
+    <h3>Can I get a refund?</h3><p>See the <a href="/terms#payments">Terms</a>. If a payment went through and Pro did not switch on, write to us and we will fix it or refund it.</p>
+    <h3>Does Pro change what the AI says?</h3><p>No. Pro changes how much you can use, not the quality. Tenetfolio is a research tool, not investment advice.</p>
+  </section>
+</main>
+{% include "_pub_footer.html" %}
+{% if user and billing_on %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+(function(){
+  var msg=document.getElementById('pr-msg');
+  function say(t,c){msg.textContent=t;msg.className='pr-msg '+(c||'');}
+  document.querySelectorAll('.pr-buy button').forEach(function(b){
+    b.addEventListener('click',function(){
+      say('Opening the payment window…');
+      fetch('/billing/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({months:+b.dataset.months})})
+        .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||'Could not start the payment.');return j;});})
+        .then(function(o){
+          var rz=new Razorpay({key:o.key_id,order_id:o.order_id,amount:o.amount,currency:o.currency,name:o.name,description:o.description,
+            prefill:{email:o.email},theme:{color:'#2B4A45'},
+            handler:function(res){
+              say('Confirming your payment…');
+              fetch('/billing/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(res)})
+                .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.detail||'Could not confirm.');return j;});})
+                .then(function(s){say('Pro is on until '+s.paid_until+'. Thank you!','ok');setTimeout(function(){location.reload();},1800);})
+                .catch(function(e){say(e.message+' If you were charged, Pro will switch on within a few minutes.','err');});
+            },
+            modal:{ondismiss:function(){say('');}}});
+          rz.open();
+        }).catch(function(e){say(e.message,'err');});
+    });
+  });
+})();
+</script>
+{% endif %}
+</body>
+</html>

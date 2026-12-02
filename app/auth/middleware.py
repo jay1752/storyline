@@ -20,7 +20,7 @@ from app.auth.tokens import get_session_user
 SESSION_COOKIE = "session_id"
 
 # Paths (or prefixes) reachable with no session at all.
-PUBLIC_PATHS = {"/", "/auth/google", "/auth/google/callback", "/login", "/signup", "/logout", "/forgot-password", "/reset-password", "/verify-email", "/privacy", "/terms", "/ai-stock-analysis", "/blog/how-to-analyse-stocks", "/features", "/portfolio-analysis", "/stock-screener", "/how-ai-usage-works", "/alerts/unsubscribe", "/sw.js", "/manifest.webmanifest", "/offline", "/sitemap.xml", "/robots.txt"}
+PUBLIC_PATHS = {"/", "/auth/google", "/auth/google/callback", "/login", "/signup", "/logout", "/forgot-password", "/reset-password", "/verify-email", "/privacy", "/terms", "/ai-stock-analysis", "/blog/how-to-analyse-stocks", "/features", "/portfolio-analysis", "/stock-screener", "/how-ai-usage-works", "/billing/webhook", "/alerts/unsubscribe", "/sw.js", "/manifest.webmanifest", "/offline", "/sitemap.xml", "/robots.txt"}
 PUBLIC_PREFIXES = ("/static/",)
 
 current_user_id: contextvars.ContextVar[int | None] = contextvars.ContextVar("current_user_id", default=None)
