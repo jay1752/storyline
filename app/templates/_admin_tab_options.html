@@ -1,0 +1,491 @@
+{# options.css is linked by the admin shell (admin.html): htmx drops a <link> from swapped content #}
+{% macro pts(x, d=1) %}{% if x is none %}—{% else %}{{ '{:,.{d}f}'.format(x, d=d) }}{% endif %}{% endmacro %}
+{% macro rs(x) %}{% if x is none %}—{% else %}{{ '−' if x < 0 else '' }}₹{{ '{:,.0f}'.format(x|abs) }}{% endif %}{% endmacro %}
+{% macro tone(x) %}{{ 'pos' if x is not none and x > 0 else ('neg' if x is not none and x < 0 else '') }}{% endmacro %}
+{% macro likes() %}<input type="hidden" name="like_set" value="1">{% if today %}{% for k in today.used %}<input type="hidden" name="like" value="{{ k }}">{% endfor %}{% endif %}{% endmacro %}
+{% macro hidden() %}{% for k, v in p.as_dict().items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<input type="hidden" name="view" value="{{ view }}">{{ likes() }}{% endmacro %}
+{% macro pick(name, label, a, la, b, lb) %}<label>{{ label }}<select class="form-input" name="{{ name }}"><option value="">Any</option><option value="{{ a }}" {{ 'selected' if p[name] == a }}>{{ la }}</option><option value="{{ b }}" {{ 'selected' if p[name] == b }}>{{ lb }}</option></select></label>{% endmacro %}
+{% macro g(v) %}{{ '%g'|format(v) }}{% endmacro %}
+{% macro tested(name, zero='') %}{% set o = sw.choices.get(name) %}{% if o %}
+        <select class="form-input opt-tested" aria-label="Values tested for this setting" onchange="if(this.value!==''){this.previousElementSibling.value=this.value;this.selectedIndex=0}">
+          <option value="">Tested values ▾</option>
+          {% for c in o %}<option value="{{ g(c.value) }}">{{ '★ ' if c.best }}{{ g(c.value) }}{{ (' (' ~ zero ~ ')') if zero and c.value == 0 }} · {{ '%.0f'|format(c.ok) }}% held up · median {{ rs(c.median_rs) }}/yr</option>{% endfor %}
+        </select>{% endif %}{% endmacro %}
+{% macro rules(r) %}{% if r.vix_min and r.vix_max %}VIX {{ g(r.vix_min) }} to {{ g(r.vix_max) }}{% elif r.vix_min %}VIX ≥ {{ g(r.vix_min) }}{% elif r.vix_max %}VIX ≤ {{ g(r.vix_max) }}{% else %}any VIX{% endif %} · {% if r.ivr_min > 0 %}IV rank ≥ {{ g(r.ivr_min) }}{% elif r.ivr_max < 100 %}IV rank ≤ {{ g(r.ivr_max) }}{% else %}any IV rank{% endif %}{% endmacro %}
+{% macro setup(r) %}{{ r.expiry_kind }}, enter ≤ {{ r.entry_dte }}d{% if r.entry_last %} down to {{ r.entry_last|int }}d when the conditions pass{% endif %}{% if r.exit_dte %}, exit ≤ {{ r.exit_dte }}d{% endif %}{% if r.strategy in uses_short %}, {{ 'wing' if r.strategy == 'butterfly' else 'sold' }} Δ {{ g(r.short_delta) }}{% endif %}{% if r.strategy in uses_wing %}, wing Δ {{ g(r.wing_delta) }}{% endif %}{% if r.stop_pct %}, stop {{ g(r.stop_pct) }}%{% endif %}{% if r.target_pct %}, target {{ g(r.target_pct) }}%{% endif %}{% endmacro %}
+{% set ov = {} %}{% for o in sw.overview %}{% set _ = ov.update({o.strategy: o}) %}{% endfor %}
+<div class="opt" id="opt-root">
+
+<nav class="opt-views">
+  <a class="{{ 'on' if view == 'live' }}" hx-get="/admin/tab/options?view=live&{{ qs }}" hx-target="#admin-tab" href="#"><b>Live system</b><span>stored rules checked against live prices · open trades · 5paisa positions</span></a>
+  <a class="{{ 'on' if view == 'lab' }}" hx-get="/admin/tab/options?view=lab&{{ qs }}" hx-target="#admin-tab" href="#"><b>Back-testing</b><span>build and test a rule on history · what worked in conditions like today · add it to the live system</span></a>
+</nav>
+{% if error and view == 'live' %}<p class="opt-warn">{{ error }}</p>{% endif %}
+
+{% if view == 'lab' %}
+<section class="section">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">Build and test a rule <span class="badge accent">local only</span></h2>
+      <span class="section-note">Back-test an option rule on any index or F&amp;O stock, then check the same rule against the live chain · runs on this Mac only · places no orders</span>
+    </div>
+  </div>
+  {% if error %}<p class="opt-warn">{{ error }}</p>{% endif %}
+
+  <form class="opt-form opt-card" hx-get="/admin/tab/options" hx-target="#admin-tab" hx-swap="innerHTML" hx-indicator="#opt-busy">
+    <input type="hidden" name="run" value="1"><input type="hidden" name="view" value="lab">
+    {{ likes() }}
+    <div class="opt-row">
+      <label>Underlying
+        <input class="form-input" name="symbol" list="opt-names" value="{{ p.symbol }}" autocomplete="off" required
+               hx-get="/admin/tab/options" hx-target="#admin-tab" hx-swap="innerHTML" hx-trigger="change" hx-include="[name=strategy]">
+        <datalist id="opt-names">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+      </label>
+      <label class="opt-wide">Strategy
+        <select class="form-input" name="strategy" hx-get="/admin/tab/options" hx-target="#admin-tab" hx-swap="innerHTML" hx-trigger="change" hx-include="closest form" hx-vals='{"run": 0}'>
+          {% for key, (label, k) in strategies.items() %}<option value="{{ key }}" {{ 'selected' if key == p.strategy }}>{{ label }}{% if ov.get(key) and ov[key].tests %} · {{ '%.0f'|format(ov[key].ok) }}% of saved tests held up{% endif %}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Expiry
+        <select class="form-input" name="expiry_kind" {{ 'disabled' if not is_index }} hx-get="/admin/tab/options" hx-target="#admin-tab" hx-swap="innerHTML" hx-trigger="change" hx-include="closest form" hx-vals='{"run": 0}'>
+          <option value="weekly" {{ 'selected' if p.expiry_kind == 'weekly' }}>Weekly{% if sw.kinds.get('weekly') %} · {{ '%.0f'|format(sw.kinds.weekly.ok) }}% held up{% endif %}</option>
+          <option value="monthly" {{ 'selected' if p.expiry_kind == 'monthly' }}>Monthly{% if sw.kinds.get('monthly') %} · {{ '%.0f'|format(sw.kinds.monthly.ok) }}% held up{% endif %}</option>
+        </select>
+      </label>
+    </div>
+    <div class="opt-row">
+      <label>Enter with days left ≤<input class="form-input" name="entry_dte" type="number" min="1" max="90" value="{{ p.entry_dte }}">{{ tested('entry_dte', '') }}</label>
+      <label>Entry window: keep trying down to days left <small>(0 = first day only)</small><input class="form-input" name="entry_last" type="number" min="0" max="89" value="{{ p.entry_last }}">{{ tested('entry_last', 'first day only') }}</label>
+      <label>Exit with days left ≤ <small>(0 = expiry)</small><input class="form-input" name="exit_dte" type="number" min="0" max="89" value="{{ p.exit_dte }}">{{ tested('exit_dte', 'expiry') }}</label>
+      {% if p.strategy in uses_short %}
+      <label>{{ 'Wing strike delta' if p.strategy == 'butterfly' else 'Sold strike delta' }}<input class="form-input" name="short_delta" type="number" step="0.01" min="0.02" max="0.5" value="{{ p.short_delta }}">{{ tested('short_delta', '') }}</label>{% endif %}
+      {% if p.strategy in uses_wing %}
+      <label>Wing delta<input class="form-input" name="wing_delta" type="number" step="0.01" min="0.01" max="0.45" value="{{ p.wing_delta }}">{{ tested('wing_delta', '') }}</label>{% endif %}
+      <label>Stop, % of premium <small>(0 = none)</small><input class="form-input" name="stop_pct" type="number" step="5" min="0" value="{{ p.stop_pct|round(1) }}">{{ tested('stop_pct', 'none') }}</label>
+      <label>Target, % of premium <small>(0 = none)</small><input class="form-input" name="target_pct" type="number" step="5" min="0" value="{{ p.target_pct|round(1) }}">{{ tested('target_pct', 'none') }}</label>
+    </div>
+    <div class="opt-row">
+      <label>India VIX at least <small>(0 = any)</small><input class="form-input" name="vix_min" type="number" step="0.5" min="0" value="{{ p.vix_min|round(1) }}">{{ tested('vix_min', 'any') }}</label>
+      <label>India VIX at most <small>(0 = any)</small><input class="form-input" name="vix_max" type="number" step="0.5" min="0" value="{{ p.vix_max|round(1) }}">{{ tested('vix_max', 'any') }}</label>
+      <label>IV rank from<input class="form-input" name="ivr_min" type="number" step="5" min="0" max="100" value="{{ p.ivr_min|round(0)|int }}">{{ tested('ivr_min', '') }}</label>
+      <label>IV rank to<input class="form-input" name="ivr_max" type="number" step="5" min="0" max="100" value="{{ p.ivr_max|round(0)|int }}">{{ tested('ivr_max', '') }}</label>
+      {% if strategies[p.strategy][1] == 'credit' %}<label>Premium collected at least, ₹ a lot <small>(0 = no rule)</small><input class="form-input" name="prem_min" type="number" step="500" min="0" value="{{ p.prem_min|round(0)|int }}"></label>{% endif %}
+      <label>Slippage, % of each leg<input class="form-input" name="slip_pct" type="number" step="0.25" min="0" value="{{ p.slip_pct }}"></label>
+      <label>Slippage, points a leg<input class="form-input" name="slip_pts" type="number" step="0.05" min="0" value="{{ p.slip_pts }}"></label>
+    </div>
+    <div class="opt-row">
+      {{ pick('trend', 'Trend at entry', 'up', 'Up: price above its 50-session average', 'down', 'Down: price below it') }}
+      {{ pick('rich', 'Option pricing at entry', 'rich', 'Rich: priced for more movement than the last 20 sessions had', 'cheap', 'Cheap: priced for less') }}
+      {{ pick('vix_dir', 'India VIX over 5 sessions', 'rising', 'Rising', 'falling', 'Falling') }}
+    </div>
+    <div class="opt-actions">
+      <button type="submit" class="btn btn-primary">Run back-test</button>
+      <span id="opt-busy" class="htmx-indicator opt-mut">Running…</span>
+      <span class="opt-mut">{% if sw.choices %}Each “Tested values” list shows what the saved back-tests tried for {{ p.symbol }} on this strategy; pick one or type your own. {% endif %}Stored chains to {{ last.strftime('%d %b %Y') if last else '—' }} (end of day). IV rank is the 30-day at-the-money IV against the underlying's own last 250 sessions.</span>
+    </div>
+  </form>
+  <form class="opt-take opt-refresh" hx-post="/admin/options/eod" hx-target="#admin-tab" hx-swap="innerHTML">
+    {{ hidden() }}
+    <button type="submit" class="btn btn-sm" {{ 'disabled' if feed.eod.running }}>{{ 'End-of-day update running…' if feed.eod.running else 'Update end-of-day data now' }}</button>
+    <span class="opt-mut">History to {{ feed.eod.last_session.strftime('%d %b %Y') if feed.eod.last_session else '—' }}. It updates by itself at 20:30 on weekdays; press this if the Mac was asleep then. It takes 15 to 20 minutes (about an hour on Fridays){% if feed.eod.failed %} · the last run from this page failed, see logs/options_nightly.log{% endif %}.</span>
+  </form>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------------------------------------ watchlist #}
+{% if view == 'live' %}
+<section class="section">
+  <div class="section-head"><div>
+    <h2 class="section-title">Stored rules <span class="opt-mut">· checked by the app against live prices</span></h2>
+<span class="section-note">Each card is one rule. The app checks it against live prices every {{ feed.every }} minutes in market hours and notifies you the first time it says ENTER TODAY. No order is ever placed.</span>
+    <details class="opt-help"><summary>How to read a card, and the words used</summary>
+      <ul>
+        <li><b>The label</b> says what to do today: ENTER TODAY, WAIT, TOO LATE or NOT TODAY. Only ENTER TODAY is a trade the past results describe.</li>
+        <li><b>What to do</b> lists the options to buy and sell. <b>You make money if</b> says where the price must end.</li>
+        <li><b>Most you can make / lose</b> is for one lot. Look at the loss first.</li>
+        <li><b>What the past says</b> is this exact rule tried on every past expiry since 2019. It is a record, not a forecast, and the rule was picked because it looked good, so expect less.</li>
+        <li><b>Call</b>: the right to buy at a price. <b>Put</b>: the right to sell at a price. <b>Selling</b> one collects money now and pays out if the price moves through it. <b>Lot</b>: the fixed quantity one contract covers. <b>Expiry</b>: the day the options end. <b>India VIX</b>: how much movement the market expects.</li>
+      </ul></details>
+  </div></div>
+  <form class="opt-take opt-refresh" hx-post="/admin/options/refresh" hx-target="#admin-tab" hx-swap="innerHTML" hx-indicator="#opt-pull-all">
+    {{ hidden() }}<input type="hidden" name="all" value="1">
+    <button type="submit" class="btn btn-primary">Refresh live prices now</button><span id="opt-pull-all" class="htmx-indicator opt-mut">Pulling from NSE…</span>
+    <span class="opt-mut">{% if feed.running %}Automatic every {{ feed.every }} minutes, {{ 'market open' if feed.open else 'market closed now' }}{% if feed.last %} · last pull {{ feed.last.strftime('%d %b %H:%M') }}{% endif %}{% if feed.error %} · the last automatic pull failed{% endif %}{% else %}The automatic pull is off{% endif %} · end-of-day history to {{ last.strftime('%d %b %Y') if last else '—' }}</span>
+  </form>
+  {% if not watch %}<p class="opt-warn">No rule is stored yet. Open Back-testing, set a rule, check it in Live check, and press “Watch this rule”.</p>{% endif %}
+  {% for r in watch %}{% set c = r.chk %}{% set pl = r.plain %}{% set k = r.rec %}
+  <div class="opt-card opt-watch opt-simple">
+    <div class="opt-verdict {{ c.tone }}">
+      <b>{{ pl.call }}</b>
+      <span><b>{{ r.p.symbol }} · {{ r.name }}</b>{% if c.expiry %} · {{ c.expiry.strftime('%d %b') }} expiry{% endif %}<br>{{ pl.why }}</span>
+      <span class="opt-watch-act">
+        <form hx-post="/admin/options/unwatch" hx-target="#admin-tab" hx-swap="innerHTML">{{ hidden() }}<input type="hidden" name="watch_id" value="{{ r.w.id }}"><button class="btn btn-sm" type="submit">Remove</button></form>
+      </span>
+    </div>
+    <div class="opt-qa">
+      <div class="opt-q"><span class="opt-ql">Why this label</span><p>{{ c.reason }}</p></div>
+      {% if c.legs %}
+      <div class="opt-q"><span class="opt-ql">{{ 'What to do' if c.verdict == 'ENTER' else 'The trade, if it were entered now' }} <small>one lot = {{ g(c.lot) }} · prices {{ c.age_text }}</small></span>
+        <ol>{% for x in pl.steps %}<li>{{ x }}</li>{% endfor %}</ol>
+        <p>{{ ('You receive' if c.credit else 'You pay') if c.verdict == 'ENTER' else ('You would receive' if c.credit else 'You would pay') }} <b>{{ rs(c.premium_rs) }}</b> in all.</p></div>
+      <div class="opt-q"><span class="opt-ql">You make money if</span><p>{{ pl.wins_if or 'It depends on the price of the option that is still open at this expiry.' }}{% if c.fwd %} <span class="opt-mut">{{ r.p.symbol }} is near {{ pts(c.fwd, 0) }} now.</span>{% endif %}</p></div>
+      <div class="opt-q opt-two">
+        <div><span class="opt-ql">Most you can make</span><b class="opt-big pos">{{ pl.gain }}</b></div>
+        <div><span class="opt-ql">Most you can lose</span><b class="opt-big neg">{{ pl.loss }}</b><span class="opt-mut">{{ pl.loss_note }}</span></div>
+      </div>
+      {% endif %}
+      <div class="opt-q"><span class="opt-ql">When to get out</span>
+        {% if c.exits %}<ul>{% for e in c.exits %}<li>{{ e }}</li>{% endfor %}</ul>
+        {% else %}<ul>
+          <li>{% if r.p.stop_pct %}Close when the loss reaches {{ g(r.p.stop_pct) }}% of the money received.{% else %}No stop-loss in this rule.{% endif %}</li>
+          {% if r.p.target_pct %}<li>Close when the profit reaches {{ g(r.p.target_pct) }}% of the money received.</li>{% endif %}
+          <li>{% if r.p.exit_dte %}Close when {{ r.p.exit_dte }} days are left to expiry.{% else %}Otherwise hold to expiry.{% endif %}</li></ul>{% endif %}</div>
+      <div class="opt-q"><span class="opt-ql">What the past says {% if pl.past_tag %}<span class="opt-tag {{ pl.past_tone }}">{{ pl.past_tag }}</span>{% endif %}</span>
+        {% if pl.past %}<ul>{% for x in pl.past %}<li>{{ x }}</li>{% endfor %}</ul>
+        {% else %}<p>No past trade passed this rule{% if k and k.n_all %} ({{ k.n_all }} exist without its conditions){% endif %}.</p>{% endif %}</div>
+    </div>
+    {% if c.verdict == 'ENTER' and c.legs %}
+    <form class="opt-take" hx-post="/admin/options/take" hx-target="#admin-tab" hx-swap="innerHTML">
+      {% for kk, v in r.p.as_dict().items() %}<input type="hidden" name="{{ kk }}" value="{{ v }}">{% endfor %}<input type="hidden" name="view" value="live">
+      <input type="hidden" name="lots" value="1">
+      <button type="submit" class="btn">Follow this trade on paper</button>
+      <span class="opt-mut">Records one lot at these prices under Open trades and tracks it against the exit rules. It does not place an order.</span>
+    </form>{% endif %}
+    <details class="opt-more"><summary>Show the checks and settings</summary>
+      <p class="opt-mut">{{ setup(r.p) }} · {{ rules(r.p) }}{% if r.p.prem_min %} · premium ≥ {{ rs(r.p.prem_min) }}{% endif %}{% if r.w.note %}<br>{{ r.w.note }}{% endif %}</p>
+      <table class="table opt-table"><thead><tr><th>Check</th><th>Rule</th><th>Now</th><th></th></tr></thead><tbody>
+        {% for x in r.criteria %}<tr><td>{{ x.name }}</td><td class="opt-wrap">{{ x.rule }}</td><td class="opt-wrap">{{ x.now }}</td>
+          <td><span class="opt-pill {{ 'hold' if x.ok else ('no' if x.ok is false else '') }}">{{ 'PASS' if x.ok else ('FAIL' if x.ok is false else 'NO RULE') }}</span></td></tr>{% endfor %}
+      </tbody></table>
+      <a class="btn btn-sm" hx-get="/admin/tab/options?view=lab&run=1&{{ r.qs }}" hx-target="#admin-tab" href="#">Open the full back-test</a>
+    </details>
+  </div>
+  {% endfor %}
+  {% if suggested %}
+  <details class="opt-card opt-trades" {{ 'open' if not watch }}>
+    <summary>Rules to store, from the saved back-tests <span class="opt-mut">· NIFTY, BANKNIFTY{% if p.symbol not in ('NIFTY', 'BANKNIFTY') %}, {{ p.symbol }}{% endif %}</span></summary>
+    <div class="table-wrap">
+      <table class="table opt-table"><thead><tr><th>Underlying</th><th>Strategy</th><th>Settings</th><th>Conditions</th><th class="r">Trades</th><th class="r">Winners</th><th class="r">A year</th><th class="r">Worst trade</th><th class="r">Good years</th><th class="r">Settings that held up</th><th></th></tr></thead><tbody>
+        {% for x in suggested %}
+        <tr><td class="b">{{ x.symbol }}</td><td>{{ strategies[x.strategy][0].split(' (')[0] }}</td><td class="opt-wrap">{{ setup(x) }}</td><td>{{ rules(x) }}</td><td class="r">{{ x.n }}</td><td class="r">{{ '%.0f'|format(x.win) }}%</td>
+            <td class="r pos">{{ rs(x.per_year_rs) }}</td><td class="r neg">{{ rs(x.worst_rs) }}</td><td class="r">{{ x.yrs_pos }} of {{ x.yrs }}</td><td class="r">{{ '%.0f'|format(x.share) }}% of {{ '{:,}'.format(x.tests) }}</td>
+            <td>{% if x.stored %}<span class="opt-mut">stored</span>{% else %}<form hx-post="/admin/options/watch?{{ x.qs }}" hx-target="#admin-tab" hx-swap="innerHTML" hx-indicator="#opt-pull-all">
+              <input type="hidden" name="view" value="live"><input type="hidden" name="pull" value="1">{% for kv in x.qs.split('&') %}<input type="hidden" name="{{ kv.split('=')[0] }}" value="{{ kv.split('=')[1]|replace('+', ' ') }}">{% endfor %}
+              <input type="hidden" name="note" value="Best saved setting of this strategy on {{ x.symbol }}; {{ '%.0f'|format(x.share) }}% of its {{ '{:,}'.format(x.tests) }} settings held up.">
+              <button class="btn btn-sm" type="submit">Store</button></form>{% endif %}</td></tr>
+        {% endfor %}
+      </tbody></table>
+    </div>
+    <span class="opt-mut opt-pad">For each underlying: the four strategies with the largest share of settings that held up, and the best setting of each. A best-of-thousands setting flatters, so judge by the last column and the worst trade, not the yearly figure. Choose another underlying in Back-testing to see its rules here.</span>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------------------------------------ today #}
+{% if view == 'lab' %}
+{% if today and today.conds %}
+<section class="section">
+  <div class="section-head"><div>
+    <h2 class="section-title">Today <span class="opt-mut">· {{ p.symbol }} · {{ p.expiry_kind }} expiries</span></h2>
+    <span class="section-note">Today's market conditions, and how every saved setting did in past entries made under the same conditions. Tick the conditions to match on. More ticks means a closer match but fewer past trades, and a result on a handful of trades is mostly luck.</span>
+  </div></div>
+  <form class="opt-card opt-live" hx-get="/admin/tab/options" hx-target="#admin-tab" hx-swap="innerHTML" hx-trigger="change">
+    {% for k, v in p.as_dict().items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="like_set" value="1"><input type="hidden" name="view" value="lab">
+    <div class="opt-gates">
+      {% for c in today.conds %}
+      <label class="opt-gate opt-cond {{ 'on' if c.key in today.used and c.band }}">
+        <span class="opt-gn"><input type="checkbox" name="like" value="{{ c.key }}" {{ 'checked' if c.key in today.used }} {{ 'disabled' if not c.band }}> {{ c.name }}</span>
+        <b>{{ c.band|upper if c.band else '—' }}</b>
+        <span>{{ c.text }}</span>
+        <span class="opt-mut">{{ c.note }}</span>
+        <span class="opt-mut">{{ c.what }}</span>
+      </label>
+      {% endfor %}
+    </div>
+    {% set t = today.res %}
+    {% if not t %}
+    <p class="opt-warn">No saved trades for {{ p.symbol }} yet. Ask Claude to “run the saved option back-tests for {{ p.symbol }}”.</p>
+    {% elif not today.want %}
+    <p class="opt-warn">No condition is ticked, so there is nothing to match on.</p>
+    {% else %}
+    <p class="opt-like">Matching on {% for k, b in today.want.items() %}<b>{{ conds[k][0] }} {{ b }}</b>{{ ', ' if not loop.last }}{% endfor %}:
+      <b>{{ t.sessions.like }}</b> of {{ t.sessions.all }} past entry sessions were like today.{% if t.sessions.like < 2 * t.min_n %} That is few: untick a condition for a wider match.{% endif %}{% if today.dropped %} Too few past sessions matched on both India VIX and IV rank, so only one is ticked.{% endif %}</p>
+    {% if t.rows %}
+    <div class="table-wrap opt-scroll">
+      <table class="table opt-table"><thead><tr><th>Strategy</th><th class="r">Settings tested</th><th class="r">Made money, sessions like today</th><th class="r">Made money, all sessions</th><th class="r">Typical trade, like today</th><th class="r">Typical trade, all</th><th class="r">Trades each</th><th>Best setting in sessions like today</th><th></th></tr></thead><tbody>
+        {% for r in t.rows %}
+        <tr class="{{ 'opt-cur' if r.strategy == p.strategy }}">
+          <td>{{ strategies[r.strategy][0].split(' (')[0] }}</td><td class="r">{{ '{:,}'.format(r.tests) }}</td>
+          <td class="r b {{ 'pos' if r.made >= 67 else ('neg' if r.made < 33 else '') }}">{{ '%.0f'|format(r.made) }}%</td><td class="r">{{ '%.0f'|format(r.made_all) }}%</td>
+          <td class="r {{ tone(r.median) }}">{{ rs(r.median) }}</td><td class="r {{ tone(r.median_all) }}">{{ rs(r.median_all) }}</td><td class="r">{{ r.trades }}</td>
+          <td class="opt-wrap">{{ setup(r.best) }} · {{ r.best.n }} trades, {{ '%.0f'|format(r.best.win) }}% won, {{ rs(r.best.avg) }} a trade, worst {{ rs(r.best.worst) }}</td>
+          <td><a class="btn btn-sm" hx-get="/admin/tab/options?run=1&{{ r.best.qs }}&like_set=1{% for k in today.used %}&like={{ k }}{% endfor %}" hx-target="#admin-tab" href="#">Open</a></td>
+        </tr>
+        {% endfor %}
+      </tbody></table>
+    </div>
+    <span class="opt-mut">“Made money” is the share of a strategy's settings whose trades in those sessions added up to a profit, after costs; a setting counts once it has {{ t.min_n }} such trades. “Typical trade” is the middle setting's average result a trade, one lot. Compare the two “made money” columns: a strategy is suited to today only if the first is clearly higher. The best setting is the best of many, so it flatters. Open runs it with today's conditions as its rules.</span>
+    {% else %}
+    <p class="opt-warn">No setting has {{ t.min_n }} trades in sessions like today. Untick a condition for a wider match.</p>
+    {% endif %}
+    {% endif %}
+  </form>
+</section>
+{% endif %}
+{% endif %}
+
+{# ------------------------------------------------------------------------------------------------ saved back-tests #}
+{% if view == 'lab' %}
+<section class="section">
+  <div class="section-head"><div>
+    <h2 class="section-title">Saved back-tests <span class="opt-mut">· {{ p.symbol }}{% if sw.at %} · run {{ sw.at }}{% endif %}</span></h2>
+    <span class="section-note">Every strategy was run over a grid of settings and kept. “Held up” = at least {{ sw.min_n.weekly if is_index else sw.min_n.monthly }}{% if is_index %} trades on weekly expiries ({{ sw.min_n.monthly }} on monthly){% else %} trades{% endif %}, money made after costs, and money made in each half of the history. The best of thousands of tests is partly luck: trust a setting more when most of its neighbours held up too.</span>
+  </div></div>
+  {% if not sw.overview %}
+  <p class="opt-warn">No saved back-tests for {{ p.symbol }} yet. Ask Claude to “run the saved option back-tests for {{ p.symbol }}”.</p>
+  {% else %}
+  <div class="opt-card opt-scroll">
+    <h3 class="opt-h">Every strategy on {{ p.symbol }} <span class="opt-mut">· rupees a lot a year, after costs</span></h3>
+    <table class="table opt-table"><thead><tr><th>Strategy</th><th class="r">Tests</th><th class="r">Made money</th><th class="r">Held up</th><th class="r">Median test</th><th class="r">Best that held up</th><th>Its settings</th><th></th></tr></thead><tbody>
+      {% for o in sw.overview %}
+      <tr class="{{ 'opt-cur' if o.strategy == p.strategy }}">
+        <td><a hx-get="/admin/tab/options?symbol={{ p.symbol|urlencode }}&strategy={{ o.strategy }}" hx-target="#admin-tab" href="#">{{ strategies[o.strategy][0].split(' (')[0] }}</a></td>
+        {% if not o.tests %}<td class="r">0</td><td colspan="6" class="opt-mut">too few trades in every test</td>{% else %}
+        <td class="r">{{ '{:,}'.format(o.tests) }}</td><td class="r">{{ '%.0f'|format(o.made) }}%</td><td class="r b {{ 'pos' if o.ok >= 50 else ('neg' if o.ok < 10 else '') }}">{{ '%.0f'|format(o.ok) }}%</td>
+        <td class="r {{ tone(o.median_rs) }}">{{ rs(o.median_rs) }}</td>
+        {% if o.best %}<td class="r pos">{{ rs(o.best.per_year_rs) }}</td><td class="opt-wrap">{{ setup(o.best) }} · {{ rules(o.best) }} · {{ o.best.n }} trades</td>
+        <td><a class="btn btn-sm" hx-get="/admin/tab/options?run=1&{{ o.best.qs }}" hx-target="#admin-tab" href="#">Open</a></td>
+        {% else %}<td class="r">—</td><td class="opt-mut">none held up</td><td></td>{% endif %}{% endif %}
+      </tr>
+      {% endfor %}
+    </tbody></table>
+  </div>
+  {% if sw.top %}
+  <div class="opt-card opt-scroll">
+    <h3 class="opt-h">{{ 'Best saved settings that held up' if sw.held else 'No setting held up; the least bad ones' }} <span class="opt-mut">· {{ strategies[p.strategy][0].split(' (')[0] }} on {{ p.symbol }}</span></h3>
+    <table class="table opt-table"><thead><tr><th>Settings</th><th>Filters</th><th class="r">Trades</th><th class="r">Winners</th><th class="r">A year</th><th class="r">First half</th><th class="r">Second half</th><th class="r">Good years</th><th class="r">Worst trade</th><th class="r">Deepest fall</th><th></th></tr></thead><tbody>
+      {% for r in sw.top %}
+      <tr><td class="opt-wrap">{{ setup(r) }}</td><td>{{ rules(r) }}</td><td class="r">{{ r.n }}</td><td class="r">{{ '%.0f'|format(r.win) }}%</td><td class="r b {{ tone(r.per_year_rs) }}">{{ rs(r.per_year_rs) }}</td>
+          <td class="r {{ tone(r.h1_rs) }}">{{ rs(r.h1_rs) }}</td><td class="r {{ tone(r.h2_rs) }}">{{ rs(r.h2_rs) }}</td><td class="r">{{ r.yrs_pos }} of {{ r.yrs }}</td><td class="r neg">{{ rs(r.worst_rs) }}</td><td class="r neg">{{ rs(r.dd_rs) }}</td>
+          <td><a class="btn btn-sm" hx-get="/admin/tab/options?run=1&{{ r.qs }}" hx-target="#admin-tab" href="#">Open</a></td></tr>
+      {% endfor %}
+    </tbody></table>
+  </div>
+  {% endif %}
+  {% endif %}
+  {% if sw.across %}
+  <details class="opt-card opt-trades">
+    <summary>Across all underlyings: where each strategy held up</summary>
+    <div class="table-wrap">
+      <table class="table opt-table"><thead><tr><th>Strategy</th><th class="r">Underlyings</th><th class="r">Tests</th><th class="r">Held up</th><th class="r">Underlyings with any</th><th>Largest share held up</th></tr></thead><tbody>
+        {% for a in sw.across %}
+        <tr><td>{{ strategies[a.strategy][0].split(' (')[0] }}</td><td class="r">{{ a.underlyings }}</td><td class="r">{{ '{:,}'.format(a.tests) }}</td><td class="r b">{{ '%.0f'|format(a.ok) }}%</td><td class="r">{{ a.any_ok }}</td>
+            <td class="opt-wrap">{% for t in a.top %}<a hx-get="/admin/tab/options?symbol={{ t.symbol|urlencode }}&strategy={{ a.strategy }}" hx-target="#admin-tab" href="#">{{ t.symbol }}</a> {{ '%.0f'|format(t.ok) }}%{{ ', ' if not loop.last }}{% else %}<span class="opt-mut">none</span>{% endfor %}</td></tr>
+        {% endfor %}
+      </tbody></table>
+    </div>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------------------------------------ live check #}
+{% if view == 'lab' %}
+<section class="section">
+  <div class="section-head"><div>
+    <h2 class="section-title">Live check <span class="opt-mut">· {{ p.symbol }} · {{ strategies[p.strategy][0].split(' (')[0] }}</span></h2>
+    <span class="section-note">The rule above against live prices pulled from NSE's own option-chain page (delayed by a minute or two; no order is placed). Refresh pulls India VIX and the expiry this rule needs. {% if feed.running %}Open trades and India VIX also refresh by themselves every {{ feed.every }} minutes in market hours{% if feed.last %} · last pull {{ feed.last.strftime('%d %b %H:%M') }}{% endif %}{% if feed.error %} · the last automatic pull failed{% endif %}.{% endif %}</span>
+    <form class="opt-take opt-refresh" hx-post="/admin/options/refresh" hx-target="#admin-tab" hx-swap="innerHTML" hx-indicator="#opt-pull">
+      {{ hidden() }}{% if result %}<input type="hidden" name="ran" value="1">{% endif %}
+      <button type="submit" class="btn btn-primary">Refresh live data</button>
+      <button type="submit" class="btn" hx-post="/admin/options/watch">Watch this rule</button>
+      <span id="opt-pull" class="htmx-indicator opt-mut">Pulling from NSE…</span>
+      <span class="opt-mut">Watch stores the rule on the form in the Live system, where the app checks it by itself.</span>
+    </form>
+  </div></div>
+  {% if chk %}
+  <div class="opt-card opt-live">
+    <div class="opt-verdict {{ chk.tone }}">
+      <b>{{ chk.verdict }}</b>
+      <span>{{ chk.reason }}</span>
+    </div>
+    <div class="opt-gates">
+      {% for g in chk.gates %}
+      <div class="opt-gate {{ 'ok' if g.ok else ('bad' if g.ok is false else '') }}">
+        <span class="opt-gn">{{ g.name }}</span>
+        <b>{{ g.value }}</b>
+        <span class="opt-mut">rule: {{ g.rule }} · {{ g.note }}</span>
+      </div>
+      {% endfor %}
+      {% if chk.snap %}<div class="opt-gate"><span class="opt-gn">{{ p.symbol }} spot</span><b>{{ pts(chk.snap.spot, 2) }}</b><span class="opt-mut">{{ (chk.snap.spot_at or 'time unknown')[:16]|replace('T', ' ') }} IST</span></div>{% endif %}
+      {% if chk.legs %}<div class="opt-gate {{ 'bad' if chk.stale }}"><span class="opt-gn">Chain · {{ chk.expiry.strftime('%d %b') }} expiry</span><b>{{ chk.dte }} days left</b><span class="opt-mut">saved {{ chk.age_text }}{% if chk.iv %} · ATM IV {{ '%.1f'|format(chk.iv) }}%{% endif %}</span></div>{% endif %}
+    </div>
+    {% if chk.legs %}
+    <div class="table-wrap">
+      <table class="table opt-table">
+        <thead><tr><th>Leg</th><th class="r">Strike</th><th class="r">Delta</th><th class="r">Bid</th><th class="r">Ask</th><th class="r">Price used</th><th class="r">₹ a lot</th></tr></thead>
+        <tbody>
+          {% for x in chk.legs %}
+          <tr><td>{{ 'Buy' if x.sign > 0 else 'Sell' }}{{ ' ' ~ (x.sign|abs) if x.sign|abs != 1 }} {{ 'future' if x.side == 'F' else ('call' if x.side == 'C' else 'put') }}{{ (' · ' ~ chk.far_expiry.strftime('%d %b')) if x.far }}</td><td class="r b">{{ pts(x.strike, 0) }}</td><td class="r">{{ '%.2f'|format(x.delta) }}</td>
+              <td class="r">{{ pts(x.bid, 2) }}</td><td class="r">{{ pts(x.ask, 2) }}</td><td class="r b">{{ pts(x.px, 2) }}</td><td class="r {{ 'neg' if x.sign > 0 else 'pos' }}">{{ '—' if x.side == 'F' else rs(x.cash) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="opt-kpis">
+      <div class="kpi"><span class="kpi-label">{{ 'Credit received' if chk.credit else 'Debit paid' }}</span><b class="kpi-value">{{ rs(chk.premium_rs) }}</b><span class="opt-mut">{{ pts(chk.net|abs, 2) }} points × lot of {{ chk.lot }}</span></div>
+      <div class="kpi"><span class="kpi-label">Most it can lose</span><b class="kpi-value neg">{% if chk.max_loss_rs is none %}Not capped{% else %}{{ rs(chk.max_loss_rs) }}{% endif %}</b><span class="opt-mut">{% if chk.max_loss_rs is none %}a sold option has no hedge, or the future can keep falling{% else %}a lot, at expiry, before costs{% endif %}</span></div>
+      <div class="kpi"><span class="kpi-label">Most it can make</span><b class="kpi-value pos">{% if chk.max_gain_rs is none %}{{ 'Not known' if chk.far_expiry else 'Not capped' }}{% else %}{{ rs(chk.max_gain_rs) }}{% endif %}</b><span class="opt-mut">a lot, at expiry, before costs</span></div>
+      <div class="kpi"><span class="kpi-label">Break-even{{ 's' if chk.breakevens|length != 1 }}</span><b class="kpi-value">{% for b in chk.breakevens %}{{ pts(b, 0) }}{{ ' / ' if not loop.last }}{% else %}—{% endfor %}</b><span class="opt-mut">forward {{ pts(chk.fwd, 0) }}</span></div>
+    </div>
+    <ul class="opt-exits">{% for e in chk.exits %}<li>{{ e }}</li>{% endfor %}</ul>
+    <form class="opt-take" hx-post="/admin/options/take" hx-target="#admin-tab" hx-swap="innerHTML">
+      {{ hidden() }}
+      <label>Lots <input class="form-input" name="lots" type="number" min="1" value="1"></label>
+      <button type="submit" class="btn">I took this trade at these prices</button>
+      <span class="opt-mut">Adds it to Open trades in the Live system, where each refresh checks it against the exit rules. It does not place an order.</span>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------------------------------------ open trades #}
+{% if view == 'live' and not open %}
+<section class="section"><div class="section-head"><div><h2 class="section-title">Open trades</h2><span class="section-note">None yet. A trade appears here when you press “I took this trade” in Back-testing's Live check, or Track on a 5paisa position below.</span></div></div></section>
+{% endif %}
+{% if view == 'live' %}
+{% if open %}
+<section class="section">
+  <div class="section-head"><div><h2 class="section-title">Open trades</h2><span class="section-note">Trades you marked as taken, priced to close at the last saved chain (buy back at the ask, sell at the bid). “Conditions since entry” compares today's market conditions with the day you took the trade. Closing a trade when a condition changed was tested on 162,000 past trades (8 Dec 2026) and did worse than holding to the trade's own exit rules, so a change is a warning to look again, not an exit rule.</span></div></div>
+  <div class="table-wrap opt-card">
+    <table class="table opt-table">
+      <thead><tr><th>Trade</th><th>Legs</th><th class="r">Lots</th><th class="r">Days left</th><th class="r">Result now</th><th>Call</th><th>Conditions since entry</th><th></th></tr></thead>
+      <tbody>
+        {% for o in open %}
+        <tr>
+          <td><b>{{ o.tr.symbol }}</b> {{ o.name }}<br><span class="opt-mut">{{ o.expiry.strftime('%d %b %Y') }} expiry · taken {{ o.tr.taken_at }}</span></td>
+          <td class="opt-legs">{{ o.legs_text }}</td>
+          <td class="r">{{ o.tr.lots }}</td>
+          <td class="r">{{ o.dte }}</td>
+          <td class="r b {{ tone(o.pnl) }}">{% if o.pnl is none %}—{% else %}{{ rs(o.pnl_rs) }}{% endif %}</td>
+          <td class="opt-wrap"><span class="opt-pill {{ o.tone }}">{{ o.verdict }}</span> <span class="opt-mut">{{ o.reason }}</span>{% for e in o.exits %}<br><span class="opt-mut">{{ e }}</span>{% endfor %}</td>
+          <td class="opt-wrap">{% if not o.since.known %}<span class="opt-mut">not recorded for this trade</span>{% elif not o.since.changes %}<span class="opt-pill hold">SAME</span> <span class="opt-mut">every condition is in the band it was in at entry</span>{% else %}<span class="opt-pill {{ 'no' if o.since.broken else 'wait' }}">{{ 'RULE BROKEN' if o.since.broken else 'CHANGED' }}</span>
+            {% for x in o.since.changes %}<br><span class="{{ 'neg' if x.broken }}">{{ x.name }}: {{ x.was }} ({{ x.was_text }}) → {{ x.now }} ({{ x.now_text }}){% if x.broken %} · no longer passes this trade's entry rule{% endif %}</span>{% endfor %}{% endif %}</td>
+          <td><form hx-post="/admin/options/drop" hx-target="#admin-tab" hx-swap="innerHTML" hx-confirm="Remove this trade from the list?">{{ hidden() }}<input type="hidden" name="trade_id" value="{{ o.tr.id }}"><button class="btn btn-sm" type="submit">Remove</button></form></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+
+{# ------------------------------------------------------------------------------------------------ 5paisa positions #}
+{% if view == 'live' %}
+{% if feed.broker %}
+<section class="section">
+  <div class="section-head"><div><h2 class="section-title">My 5paisa option positions</h2><span class="section-note">Read from your 5paisa account through the connector on this Mac (read-only; the app cannot place, change or cancel an order). “Track” adds one underlying and expiry to Open trades under the stop, target and time exit now on the form.</span></div></div>
+  <form class="opt-take opt-refresh" hx-get="/admin/tab/options" hx-target="#admin-tab" hx-swap="innerHTML" hx-indicator="#opt-pos">
+    {{ hidden() }}<input type="hidden" name="pos" value="1">
+    <button type="submit" class="btn">Read my positions from 5paisa</button><span id="opt-pos" class="htmx-indicator opt-mut">Asking 5paisa…</span>
+  </form>
+  {% if positions %}
+  {% if positions.error %}<p class="opt-warn">5paisa did not answer: {{ positions.error }}.</p>
+  {% elif not positions.groups %}<p class="opt-warn">The account has no open option position. (Futures and shares are not shown here.)</p>
+  {% else %}
+  <div class="table-wrap opt-card">
+    <table class="table opt-table"><thead><tr><th>Underlying</th><th>Expiry</th><th>Legs</th><th class="r">Result now</th><th></th></tr></thead><tbody>
+      {% for gp in positions.groups %}
+      <tr><td class="b">{{ gp.symbol }}</td><td>{{ gp.expiry }}</td>
+          <td class="opt-legs">{% for x in gp.legs %}{{ 'Buy' if x.qty > 0 else 'Sell' }} {{ x.qty|abs }} × {{ g(x.strike) }} {{ 'call' if x.side == 'C' else 'put' }} at {{ g(x.avg) }} (now {{ g(x.ltp) }}){{ ' / ' if not loop.last }}{% endfor %}</td>
+          <td class="r b {{ tone(gp.mtm) }}">{{ rs(gp.mtm) }}</td>
+          <td>{% if gp.tracked %}<span class="opt-mut">tracked</span>{% else %}<form hx-post="/admin/options/track" hx-target="#admin-tab" hx-swap="innerHTML">{{ hidden() }}<input type="hidden" name="pos_symbol" value="{{ gp.symbol }}"><input type="hidden" name="pos_expiry" value="{{ gp.expiry }}"><button class="btn btn-sm" type="submit">Track</button></form>{% endif %}</td></tr>
+      {% endfor %}
+    </tbody></table>
+  </div>
+  {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+
+{# ------------------------------------------------------------------------------------------------ back-test #}
+{% if view == 'lab' %}
+{% if result %}
+<section class="section">
+  <div class="section-head"><div>
+    <h2 class="section-title">Back-test <span class="opt-mut">· {{ p.symbol }} · {{ strategies[p.strategy][0].split(' (')[0] }} · {{ result.sessions[0].strftime('%b %Y') }} to {{ result.sessions[1].strftime('%b %Y') }}</span></h2>
+    <span class="section-note">End-of-day prices: entries, stops and exits fill at the close, and intraday swings and gaps are not modelled. Rupees use today's lot of {{ result.lot|int if result.lot else '—' }}.{% if not is_index %} A stock's older trades are restated at today's share price, so a split or a re-rated lot does not distort them; their points are in today's terms too.{% endif %} Past results do not predict future ones.</span>
+  </div></div>
+  {% set s = result.stats %}
+  {% if not s %}
+  <p class="opt-warn">No trades: {% if result.n_all %}{{ result.n_all }} trades exist without the condition rules, but none passed them.{% else %}the chain history has no entry that fits these settings (try a larger “days left” or deltas nearer 0.5).{% endif %}</p>
+  {% else %}
+  <div class="opt-kpis">
+    <div class="kpi"><span class="kpi-label">Total a lot</span><b class="kpi-value {{ tone(s.total_rs) }}">{{ rs(s.total_rs) }}</b><span class="opt-mut">{{ pts(s.total, 0) }} points over {{ s.n }} trades · about {{ rs(s.per_year_rs) }} a year</span></div>
+    <div class="kpi"><span class="kpi-label">Winners</span><b class="kpi-value">{{ '%.0f'|format(s.win) }}%</b><span class="opt-mut">average win {{ rs(s.avg_win * result.lot) }}, average loss {{ rs(s.avg_loss * result.lot) }}</span></div>
+    <div class="kpi"><span class="kpi-label">Average trade</span><b class="kpi-value {{ tone(s.avg_rs) }}">{{ rs(s.avg_rs) }}</b><span class="opt-mut">held {{ '%.0f'|format(s.days) }} days · {% if s.pf %}wins are {{ '%.2f'|format(s.pf) }}× losses{% else %}no losing trade{% endif %}</span></div>
+    <div class="kpi"><span class="kpi-label">Worst trade</span><b class="kpi-value neg">{{ rs(s.worst_rs) }}</b><span class="opt-mut">{% if s.max_loss %}average capped loss {{ rs(s.max_loss * result.lot) }}{% else %}loss is not capped in this structure{% endif %}</span></div>
+    <div class="kpi"><span class="kpi-label">Deepest fall from a peak</span><b class="kpi-value neg">{{ rs(s.dd_rs) }}</b><span class="opt-mut">running total, one lot each trade</span></div>
+    <div class="kpi"><span class="kpi-label">How trades ended</span><b class="kpi-value opt-small">{% for k, v in s.why.items() %}{{ v }} {{ k }}{{ ', ' if not loop.last }}{% endfor %}</b><span class="opt-mut">{% if result.n_all != s.n %}{{ result.n_all - s.n }} more trades were skipped by the condition rules{% else %}no condition rule skipped a trade{% endif %}</span></div>
+  </div>
+  {% if s.n < 30 %}<p class="opt-warn">Only {{ s.n }} trades. That is too few to tell a real edge from luck; treat the numbers as a description of the past, not a forecast.</p>{% endif %}
+  {% if eq %}<div class="opt-card opt-eqwrap"><span class="opt-mut">Running total, rupees a lot, trade by trade</span>{{ eq|safe }}</div>{% endif %}
+
+  <div class="opt-grid">
+    <div class="opt-card">
+      <h3 class="opt-h">By year</h3>
+      <table class="table opt-table"><thead><tr><th>Year</th><th class="r">Trades</th><th class="r">Winners</th><th class="r">Total a lot</th><th class="r">Worst</th></tr></thead><tbody>
+        {% for y in result.by_year %}<tr><td>{{ y.year }}</td><td class="r">{{ y.n }}</td><td class="r">{{ '%.0f'|format(y.win) }}%</td><td class="r {{ tone(y.total_rs) }}">{{ rs(y.total_rs) }}</td><td class="r {{ tone(y.worst_rs) }}">{{ rs(y.worst_rs) }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+    <div class="opt-card">
+      <h3 class="opt-h">By India VIX at entry <span class="opt-mut">· every trade, before the rules</span></h3>
+      <table class="table opt-table"><thead><tr><th>VIX</th><th class="r">Trades</th><th class="r">Winners</th><th class="r">Average, points</th><th class="r">Total a lot</th></tr></thead><tbody>
+        {% for b in result.by_vix %}<tr><td>{{ b.lo|int }} to {{ b.hi|int if b.hi < 100 else 'up' }}</td><td class="r">{{ b.n }}</td><td class="r">{{ '%.0f'|format(b.win) }}%</td><td class="r {{ tone(b.avg) }}">{{ pts(b.avg) }}</td><td class="r {{ tone(b.total_rs) }}">{{ rs(b.total_rs) }}</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+    {% for c in result.by_cond %}
+    <div class="opt-card">
+      <h3 class="opt-h">By {{ c.name[0]|lower ~ c.name[1:] if not c.name.startswith('VIX') else c.name }} at entry <span class="opt-mut">· every trade, before the rules</span></h3>
+      <table class="table opt-table"><thead><tr><th>{{ c.name }}</th><th class="r">Trades</th><th class="r">Winners</th><th class="r">Average, points</th><th class="r">Total a lot</th></tr></thead><tbody>
+        {% for b in c.rows %}<tr><td>{{ b.band|capitalize }}</td><td class="r">{{ b.n }}</td><td class="r">{{ '%.0f'|format(b.win) }}%</td><td class="r {{ tone(b.avg) }}">{{ pts(b.avg) }}</td><td class="r {{ tone(b.total_rs) }}">{{ rs(b.total_rs) }}</td></tr>{% else %}<tr><td colspan="5" class="opt-mut">Not enough history.</td></tr>{% endfor %}
+      </tbody></table>
+      <span class="opt-mut opt-pad">{{ c.what[0]|upper ~ c.what[1:] }}.</span>
+    </div>
+    {% endfor %}
+    <div class="opt-card">
+      <h3 class="opt-h">By IV rank at entry <span class="opt-mut">· every trade, before the rules</span></h3>
+      <table class="table opt-table"><thead><tr><th>IV rank</th><th class="r">Trades</th><th class="r">Winners</th><th class="r">Average, points</th><th class="r">Total a lot</th></tr></thead><tbody>
+        {% for b in result.by_ivr %}<tr><td>{{ b.lo|int }} to {{ b.hi|int }}</td><td class="r">{{ b.n }}</td><td class="r">{{ '%.0f'|format(b.win) }}%</td><td class="r {{ tone(b.avg) }}">{{ pts(b.avg) }}</td><td class="r {{ tone(b.total_rs) }}">{{ rs(b.total_rs) }}</td></tr>{% else %}<tr><td colspan="5" class="opt-mut">Not enough history for a rank.</td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+  </div>
+
+  <details class="opt-card opt-trades">
+    <summary>All {{ s.n }} trades</summary>
+    <div class="table-wrap">
+      <table class="table opt-table">
+        <thead><tr><th>Entered</th><th>Expiry</th><th>Left</th><th>Why</th><th>Legs</th><th class="r">Premium</th><th class="r">VIX</th><th class="r">IV rank</th><th class="r">Worst mark</th><th class="r">Result, points</th><th class="r">₹ a lot</th></tr></thead>
+        <tbody>
+          {% for t in result.taken.itertuples() %}
+          <tr><td>{{ t.entry.strftime('%d %b %y') }}</td><td>{{ t.expiry.strftime('%d %b %y') }}</td><td>{{ t.exit.strftime('%d %b %y') }}</td><td>{{ t.why }}</td><td class="opt-legs">{{ t.legs }}</td>
+              <td class="r">{{ pts(t.premium) }}</td><td class="r">{{ pts(t.vix) if t.vix == t.vix else '—' }}</td><td class="r">{{ '%.0f'|format(t.iv_rank * 100) if t.iv_rank == t.iv_rank else '—' }}</td>
+              <td class="r neg">{{ pts(t.worst_mark) }}</td><td class="r b {{ tone(t.pnl) }}">{{ pts(t.pnl) }}</td><td class="r {{ tone(t.pnl) }}">{{ rs(t.pnl * result.lot) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+
+<p class="opt-disc">Not SEBI-registered advice. Options are leveraged, and SEBI's study found 93% of individual F&amp;O traders lost money. In the tests run on this data on 5 Dec 2026, none of the standard rules made money after costs without a filter.</p>
+</div>

@@ -81,6 +81,7 @@ def _fetch_runs(conn, q: Optional[str] = None, cap: int = 25):
 TABS = [("ingestion", "Data ingestion"), ("users", "Users"), ("rules", "Platform rules"), ("agents", "Trading agents")]
 if futures.enabled():   # local-only tab (app/futures): never on the deployed app
     TABS.append(("futures", "Futures tracker"))
+    TABS.append(("options", "Options lab"))
 
 
 @router.get("/admin", response_class=HTMLResponse)

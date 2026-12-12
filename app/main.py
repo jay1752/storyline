@@ -49,6 +49,8 @@ app.include_router(agents_routes.router)
 if futures_pkg.enabled():   # local-only: the Futures tracker tab and its pages (app/futures)
     from app.routes import futures as futures_routes
     app.include_router(futures_routes.router)
+    from app.routes import options as options_routes   # the Options lab tab beside it (app/options)
+    app.include_router(options_routes.router)
 app.include_router(search.router)
 app.include_router(settings.router)
 app.include_router(chat.router)
