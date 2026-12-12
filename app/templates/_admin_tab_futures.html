@@ -97,6 +97,7 @@
       <input class="form-input" type="search" name="q" value="{{ v.q }}" placeholder="Search symbol or name" aria-label="Search symbol or name">
       <select class="form-input" name="sort" aria-label="Sort" hx-get="/admin/tab/futures" hx-target="#admin-tab" hx-swap="innerHTML" hx-include="closest form">
         <option value="score" {{ 'selected' if v.sort == 'score' }}>Sort: money-flow score</option>
+        <option value="fresh" {{ 'selected' if v.sort == 'fresh' }}>Sort: newest at +4 or +5</option>
         <option value="buying" {{ 'selected' if v.sort == 'buying' }}>Sort: buying with volume</option>
         <option value="return" {{ 'selected' if v.sort == 'return' }}>Sort: 2-week return</option>
         <option value="results" {{ 'selected' if v.sort == 'results' }}>Sort: results date</option>
@@ -131,6 +132,8 @@
     {% else %}<p class="stub">No open positions. Log a buy fill on a stock's Plan and agents tab and it shows here, with a live price while the market is open.</p>{% endif %}
   </section>
   {% endif %}
+
+  {% include "_futures_backtests.html" %}
 
   <div class="fut-legend">
     <span>Last 10 sessions, oldest on the left. Five strips, top to bottom: price move (green up, red down); cash volume vs normal; delivered shares vs normal (green on up days, red on down days); fresh futures OI day type; futures volume vs normal. Darker is more.</span>
@@ -190,6 +193,7 @@
           </td>
           <td>
             {% if r.score is not none %}<span class="fut-score {{ r.money }}">{{ '%+d'|format(r.score) if r.score else '0' }}</span>{{ pips(r.parts) }}
+            {% if r.fresh_label %}<span class="fut-day{{ ' new' if (r.fresh.day5 if r.score >= 5 else r.fresh.day4) <= 2 }}" title="Sessions running with the money-flow score at this level, counted at each session's close{% if r.fresh_since %}; since {{ r.fresh_since }}{% endif %}{% if r.fresh.capped %}. The count starts at the first session the score was recorded, so it may be longer{% endif %}">{{ r.fresh_label }}{% if r.fresh.capped %}+{% endif %}</span>{% endif %}
             <span class="fut-mut fut-nw">{% if r.ret is not none %}{{ r.ret|fsg(1) }}% in 2 wk{% endif %}</span>
             {% if r.score_old is not none and r.score_old != r.score %}<span class="fut-mut fut-nw" title="The old fixed thresholds on the 20-session baseline">old rule {{ '%+d'|format(r.score_old) if r.score_old else '0' }}</span>{% endif %}
             {% if r.year_pct is not none %}<span class="fut-mut fut-nw" title="Delivered shares of the last 10 sessions against this stock's 10-day averages over the past year">delivery {{ r.year_pct|ford }} pct of its year</span>{% endif %}

@@ -3,7 +3,7 @@ Plain dicts, ready for the templates; nothing here writes, and nothing here chan
 import json
 from datetime import date, datetime, timedelta, timezone
 
-from app.futures import buckets as bucketmod, charts, derive, history, plan as planmod, store
+from app.futures import buckets as bucketmod, charts, derive, history, plan as planmod, store, streak
 from app.futures.derive import d_label, d_short, fnum, mean, pct, sg
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -226,6 +226,7 @@ def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score") -> dic
     pool = fno if scope == "all" else [s for s, b in bucket_of.items() if b == scope]
     needle = (q or "").strip().upper()
     names = derive.market_names(pool)
+    held = streak.streaks(conn, last)                 # how many sessions running each stock has scored +4 or more (and +5)
     pool = [s for s in pool if not needle or needle in s or needle in (names.get(s, {}).get("name") or "").upper() or needle in (tracked.get(s, {}).get("name") or "").upper()]
     rows = []
     for s in pool:
@@ -259,15 +260,21 @@ def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score") -> dic
             stage=trend.get("stage"), stage_slope=trend.get("wma30_slope"), stage_mrs=trend.get("mrs"), oi_chg=S.get("oi_chg_pct"), basis=derive.pct(near["close"], near["underlying"]) if near else None,
             mwpl=G.get("mwpl"), banned=G.get("banned"), results=G.get("next_results"), fno_since=S.get("fno_since"),
             plan_status=status, headline=p.get("headline"), risk=risk, triggers_met=sum(1 for x in trig if x["state"] == "met"), triggers_n=len(trig),
-            run=run, last_label=d_label(D["last"])))
+            run=run, last_label=d_label(D["last"]),
+            fresh=held.get(s), fresh_label=streak.label(held.get(s), S.get("score")),
+            fresh_since=d_short((held.get(s) or {}).get("since5") or (held.get(s) or {}).get("since4")) if held.get(s) else None))
     key = {"score": lambda r: (-(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0)), "return": lambda r: -(r["ret"] if r["ret"] is not None else -999),
            "name": lambda r: r["symbol"], "results": lambda r: (r["results"] or "9999",),
+           # newly strong first: stocks at +4 or more by how recently they got there (day 1 first), +5 ahead of +4 on the same day; the rest after, by score
+           "fresh": lambda r: ((0, (r["fresh"]["day5"] if (r["score"] or 0) >= streak.TOP and r["fresh"]["day5"] else r["fresh"]["day4"]), -(r["score"] or 0), -(r["rel"] or 0))
+                               if r.get("fresh_label") else (1, 0, -(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0))),
            # heavy up days first (the last session, then one and two sessions back), biggest delivered rupees first; everything else after, by delivered rupees
            "buying": lambda r: (((r["buy"] or {}).get("ago") if (r["buy"] or {}).get("ago") is not None else 9), -((r["buy"] or {}).get("dlv_cr") or 0))
            }.get(sort, None) or (lambda r: (-(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0)))
     rows.sort(key=key)
     if scope == "all":
-        how = "buying with volume (heavy up days in the last 3 sessions first)" if sort == "buying" else sort
+        how = ("buying with volume (heavy up days in the last 3 sessions first)" if sort == "buying"
+               else "newest at +4 or more first (day 1, then day 2, ...)" if sort == "fresh" else sort)
         groups = [dict(key="all", title="Tracked: every F&O stock", note=f"{len(rows)} shown · sorted by {how}", rows=rows)]
     else:
         groups = []
@@ -467,6 +474,9 @@ def stock_page(conn, symbol: str, tab: str = "data", rows: int | str = 10) -> di
         chips.append(dict(text=f"Stage {st}" + (" · counter-trend" if st.startswith("4") else ""), tone="neg" if st.startswith("4") else "pos" if st.startswith("2") else "neutral"))
     if S.get("score") is not None:
         chips.append(dict(text=f"Flow score {S['score']:+d}" if S["score"] else "Flow score 0", tone="pos" if S["score"] >= 2 else "neg" if S["score"] <= -2 else "neutral"))
+        fl = streak.label(streak.streaks(conn, D["last"]).get(symbol), S["score"])
+        if fl:
+            chips.append(dict(text=fl, tone="pos"))
     bucket = bucketmod.classify(conn).get(symbol)
     if bucket:
         chips.append(dict(text={"open": "Open", "buy": "Buy plan", "potential": "Potential", "watching": "Watching"}[bucket], tone="accent"))

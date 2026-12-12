@@ -247,3 +247,41 @@ tr.fut-sum td { border-top: 2px solid var(--border-strong); }
 .fut-posr { font-weight: 600; }
 .fut-posl { display: grid; gap: .1rem; font-size: .875rem; }
 .fut-posx { font-size: .8125rem; }
+
+/* Back-test reference cards (_futures_backtests.html): two tables of fixed results, each row with an "i" that opens what the row means */
+.fut-bt { margin: 0; min-width: 0; max-width: 100%; overflow: hidden; }
+.fut-btgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr)); gap: 1rem; padding: 0.75rem 1.15rem 0.4rem; align-items: start; }
+.fut-btc { min-width: 0; display: flex; flex-direction: column; gap: 0.45rem; }
+.fut-bth { font-size: 0.95rem; font-weight: 600; margin: 0; }
+.fut-btc .table-wrap { overflow-x: auto; }
+.fut-btt { width: 100%; min-width: 34rem; font-size: 0.8rem; table-layout: fixed; }
+.fut-btt td:first-child, .fut-btt th:first-child { white-space: normal; overflow-wrap: break-word; }
+.fut-btt th:first-child { width: 38%; }
+.fut-btt th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+.fut-btt td { vertical-align: top; }
+.fut-btt td.num, .fut-btt th.num { text-align: right; white-space: normal; font-variant-numeric: tabular-nums; }
+.fut-btt th.num { white-space: normal; }
+.fut-btn { margin-right: 0.35rem; }
+.fut-btgood td:first-child { box-shadow: inset 3px 0 0 var(--c-up); }
+.fut-btbad td:first-child { box-shadow: inset 3px 0 0 var(--c-down); }
+.fut-btbase td { font-weight: 600; }
+.fut-i { display: inline; }
+.fut-i > summary, .fut-ikey { display: inline-flex; align-items: center; justify-content: center; width: 1.15rem; height: 1.15rem; border: 1px solid var(--border-strong); border-radius: 50%;
+  font: italic 600 0.72rem/1 Georgia, "Times New Roman", serif; color: var(--c-st); cursor: pointer; list-style: none; user-select: none; vertical-align: middle; min-height: 0; min-width: 0; padding: 0; box-sizing: border-box; flex: none; }
+.fut-ikey { cursor: default; }
+.fut-i > summary::-webkit-details-marker { display: none; }
+.fut-i > summary:hover, .fut-i[open] > summary { background: var(--c-st); border-color: var(--c-st); color: var(--panel); }
+.fut-i > summary:focus-visible { outline: 2px solid var(--c-st); outline-offset: 2px; }
+.fut-i > p { margin: 0.35rem 0 0.15rem; font-size: 0.76rem; line-height: 1.5; color: var(--muted); max-width: 34rem; white-space: normal; }
+.fut-btnotes { margin: 0.1rem 0 0; padding-left: 1.1rem; font-size: 0.76rem; line-height: 1.5; color: var(--muted); display: grid; gap: 0.25rem; }
+.fut-btnotes b { color: var(--text, inherit); font-weight: 600; }
+.fut-btsrc { padding: 0 1.15rem 0.9rem; margin: 0; line-height: 1.45; }
+.fut-btwide { grid-column: 1 / -1; }
+.fut-btt7 { min-width: 46rem; }
+.fut-btt7 th:first-child { width: 30%; }
+.fut-btgrp { text-align: center !important; border-bottom: 1px solid var(--border-strong); }
+.fut-btt7 td:nth-child(5), .fut-btt7 thead tr:first-child th:nth-child(3), .fut-btt7 thead tr:nth-child(2) th:nth-child(4) { border-left: 1px solid var(--border-strong); }
+
+/* "Day N at +5": how many sessions running the money-flow score has held +4 or more (streak.py); the first two days are highlighted */
+.fut-day { display: inline-block; margin: 0.15rem 0; padding: 0.05rem 0.4rem; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 0.7rem; white-space: nowrap; color: var(--muted); }
+.fut-day.new { border-color: var(--c-up); color: var(--c-up); font-weight: 600; }

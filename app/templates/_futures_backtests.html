@@ -1,0 +1,168 @@
+{# Back-test reference cards for the Futures tracker (local only). Fixed figures from the 11 Dec 2026 tests in ~/fno-agents/screens/2026-12-11_trailing
+   (bt_futures.txt, bt_trail_rules.txt, bt_entry.txt). Re-run those scripts and edit the rows below to refresh them. Each row's "i" opens what the row means. #}
+{% macro info(text) %}<details class="fut-i"><summary aria-label="What this row means" title="What this row means">i</summary><p>{{ text }}</p></details>{% endmacro %}
+
+{% set stops = [
+  ("Previous session's close", "15%", "+0.01%", "+2.4% / −0.4%", "Same day", "13%", "bad",
+   "Each evening you move the stop up to that day's closing price. The next day's low is below the previous close on about 9 days in 10, so the trade is almost always closed at once, usually for a small loss. This is the rule that closed ENRIN on 11 Dec."),
+  ("Previous session's low", "32%", "0.00%", "+3.4% / −1.6%", "1 session", "31%", "bad",
+   "Each evening you move the stop up to that day's low. About three trades in four are over within two sessions, before a move has time to develop."),
+  ("Lower of the last two lows", "36%", "+0.03%", "+4.2% / −2.3%", "3 sessions", "35%", "",
+   "The stop sits under the lower of the last two sessions' lows. This is the stop your nightly scan prints for a new entry."),
+  ("Lowest low of the last 3 sessions", "37%", "−0.03%", "+4.8% / −2.8%", "4 sessions", "36%", "",
+   "The stop sits under the lowest low of the last three sessions and only ever moves up."),
+  ("Lowest low of the last 5 sessions", "38%", "+0.06%", "+5.9% / −3.5%", "7 sessions", "38%", "",
+   "A one-week trailing stop: under the lowest low of the last five sessions. It leaves room for a normal one-day dip. Right after a big up day it can sit far away: typically 8% below the entry, and over 14% in the widest tenth of cases."),
+  ("5-session low, never more than 2 ATR away", "37%", "+0.06%", "+5.5% / −3.2%", "6 sessions", "37%", "",
+   "The same one-week stop with a ceiling on its distance: never further than twice the stock's average daily range (ATR) below the last close. Smaller losses, slightly smaller wins."),
+  ("Lowest low of the last 10 sessions", "38%", "+0.14%", "+7.8% / −4.6%", "13 sessions", "39%", "",
+   "A two-week trailing stop. Wins and losses are both larger, and trades last about twice as long as with the one-week stop."),
+  ("3 ATR under the highest price since entry", "41%", "−0.01%", "+7.5% / −5.3%", "15 sessions", "42%", "",
+   "The stop follows the highest price reached since you bought, three average daily ranges below it."),
+  ("First stop, never moved", "37%", "+0.24%", "+9.3% / −5.1%", "16 sessions", "39%", "good",
+   "You set the scan's stop at entry and leave it alone. Highest average return per trade, because winners are left to run, but an open profit can be given back in full."),
+  ("First stop held, then the 3-session low once the trade is up 2 ATR", "46%", "+0.08%", "+6.0% / −5.0%", "9 sessions", "48%", "good",
+   "Keep the scan's first stop until the price has risen twice its average daily range above your entry; only then start trailing under the lowest low of the last three sessions. The highest win rate of the rules tested."),
+  ("First stop held, then the 5-session low once the trade is up 2 ATR", "44%", "+0.15%", "+6.5% / −4.9%", "11 sessions", "45%", "good",
+   "The same idea with the one-week low: a little lower win rate than the 3-session version, a little more return per trade."),
+] %}
+
+{% set entries = [
+  ("No condition (base rate)", "51%", "0.00%", "32%", "53%", "", "base",
+   "Buying any stock future on any day. Every other row should be compared with this one: a condition only helps if it beats 51%."),
+  ("1 up day", "52%", "+0.03%", "33%", "53%", "", "",
+   "The stock closed higher today after a down or flat day."),
+  ("2 up days in a row", "50%", "−0.03%", "34%", "52%", "", "",
+   "The stock has closed higher two sessions running."),
+  ("3 up days in a row", "50%", "−0.06%", "35%", "52%", "", "",
+   "Three sessions running. Slightly worse than one up day: you are buying later in the move."),
+  ("4 up days in a row", "50%", "−0.08%", "35%", "51%", "", "",
+   "Four sessions running. A longer streak did not raise the odds."),
+  ("Up 3% to 5% on the day", "54%", "+0.26%", "43%", "54%", "good", "",
+   "A large single-day rise. The size of the day was the most reliable entry condition, and it held in both halves of the test period."),
+  ("Up 5% or more on the day", "56%", "+0.63%", "53%", "55%", "good", "",
+   "A very large single-day rise. The best single condition tested (1,697 cases)."),
+  ("Delivery 1.5x to 2.5x its 20-session average", "52%", "+0.02%", "37%", "53%", "", "",
+   "On an up day, more shares than usual were taken home instead of squared off the same day. No real effect on the odds."),
+  ("Delivery 2.5x or more", "52%", "+0.31%", "42%", "52%", "", "",
+   "Extreme delivery on an up day. A small edge, mostly in the later half of the period."),
+  ("Volume 1.5x to 2.5x its 50-session average", "52%", "+0.01%", "38%", "53%", "", "",
+   "Ordinary above-average volume on an up day. No real effect."),
+  ("Volume 4x or more", "54%", "+0.61%", "48%", "53%", "good", "",
+   "Very heavy volume on an up day (1,073 cases). An edge that held in both halves of the period."),
+  ("Futures open interest rose 2% to 5% (long buildup)", "51%", "+0.05%", "34%", "51%", "", "",
+   "Price up and open interest up: new long positions. No better than the base rate."),
+  ("Futures open interest fell over 2% (short covering)", "51%", "+0.04%", "35%", "51%", "", "",
+   "Price up and open interest down: shorts closing. The same result as long buildup, so the open-interest change did not separate good entries from bad."),
+  ("The scan's heavy up day", "53%", "+0.26%", "44%", "53%", "", "",
+   "Your nightly scan's signal: up 1% or more, volume at least 2x, delivery at least 1.5x its average and its year's median."),
+  ("Up 5% or more on volume 4x or more", "53%", "+0.90%", "54%", "—", "good", "",
+   "Both strong conditions together. Only 495 cases, so treat the figure as rough."),
+] %}
+
+{% set top3 = [
+  ("Previous close", "12%", "−0.15%", "+2.4% / −0.5%", "14%", "+0.03%", "+2.0% / −0.3%", "bad",
+   "The stop is moved up to each day's closing price. The trade is closed almost at once in both versions."),
+  ("Previous low", "31%", "−0.68%", "+2.7% / −2.2%", "29%", "+0.13%", "+2.8% / −1.0%", "",
+   "The stop is moved up to each day's low. After a 3% jump the stock swings more, so this tight stop is hit quickly and loses; without the jump it roughly breaks even."),
+  ("Lower of the last two lows", "39%", "−0.35%", "+3.4% / −2.7%", "35%", "+0.31%", "+3.7% / −1.5%", "",
+   "The stop sits under the lower of the last two sessions' lows. It made a little when bought straight away and lost after a jump."),
+  ("3-session low", "39%", "−0.57%", "+3.3% / −3.0%", "35%", "+0.02%", "+3.6% / −1.9%", "",
+   "The stop sits under the lowest low of the last three sessions."),
+  ("5-session low", "35%", "−0.10%", "+5.9% / −3.3%", "37%", "−0.26%", "+3.8% / −2.6%", "",
+   "A one-week trailing stop, used from the first day."),
+  ("5-session low, never more than 2 ATR away", "34%", "−0.15%", "+5.9% / −3.3%", "36%", "−0.34%", "+3.7% / −2.6%", "",
+   "The one-week stop with a ceiling on its distance: at most twice the stock's average daily range (ATR) below the last close."),
+  ("10-session low", "40%", "+0.25%", "+7.5% / −4.6%", "36%", "−0.10%", "+7.1% / −4.1%", "",
+   "A two-week trailing stop. Positive after a jump, slightly negative without one."),
+  ("3 ATR under the highest price", "42%", "+0.56%", "+8.9% / −5.4%", "46%", "+0.37%", "+7.5% / −5.7%", "good",
+   "The stop follows the highest price reached since entry, three average daily ranges (ATR) below it. The only stop that made money both with and without the jump."),
+  ("First stop held, then the 3-session low once up 2 ATR", "51%", "+0.44%", "+6.0% / −5.2%", "42%", "−0.05%", "+5.0% / −3.7%", "good",
+   "Keep the scan's first stop until the price is two average daily ranges above your entry, then trail under the 3-session low. The highest win rate after a jump."),
+  ("First stop held, then the 5-session low once up 2 ATR", "48%", "+0.56%", "+6.5% / −5.0%", "40%", "−0.24%", "+4.8% / −3.6%", "good",
+   "The same idea with the one-week low. Tied for the best average after a jump; it lost when bought without one."),
+  ("First stop, never moved (not a trailing stop)", "45%", "+1.94%", "+10.5% / −5.2%", "30%", "+0.26%", "+10.6% / −4.1%", "",
+   "For reference only: the first stop is left where it was and the trade runs to that stop or to expiry. It shows what trailing gives up: about half these trades ran all the way to expiry."),
+] %}
+
+<section class="fut-bt card" id="fut-bt" aria-label="Back-test reference">
+  <div class="fut-chead"><h2 class="section-title">Back-test reference</h2>
+    <span class="section-note">Tested 11 Dec 2026 on NSE daily futures prices, Mar 2023 to Aug 2026 · press <span class="fut-ikey">i</span> on a row for what it means</span></div>
+
+  <div class="fut-btgrid">
+    <div class="fut-btc">
+      <h3 class="fut-bth">Moving a stop-loss</h3>
+      <p class="fut-kd">3,896 test trades. Each buys the future at the next open after a heavy up day (the contract with at least 25 days left) and ends when the stop is hit, after 40 sessions, or 2 sessions before expiry. The stop only moves up. After 0.1% costs.</p>
+      <div class="table-wrap">
+      <table class="data fut-table fut-btt">
+        <thead><tr><th>How the stop is moved</th><th class="num">Win rate</th><th class="num">Average return</th><th class="num">Average win / loss</th><th class="num">Typical hold</th><th class="num">Win rate on the stock</th></tr></thead>
+        <tbody>
+        {% for name, win, mean, wl, hold, swin, tone, why in stops %}
+          <tr class="{{ 'fut-btgood' if tone == 'good' }}{{ 'fut-btbad' if tone == 'bad' }}">
+            <td><span class="fut-btn">{{ name }}</span>{{ info(why) }}</td>
+            <td class="num"><b>{{ win }}</b></td><td class="num">{{ mean }}</td><td class="num">{{ wl }}</td><td class="num">{{ hold }}</td><td class="num fut-mut">{{ swin }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <ul class="fut-btnotes">
+        <li><b>Win rate</b>: trades that ended in profit, out of 100. <b>Average return</b>: all trades added up, wins and losses, per trade. <b>Typical hold</b>: half the trades ended within this many sessions.</li>
+        <li>Tighter stops win less often. No rule's average return is far from zero: the stop decides how often you are shaken out and how large a loss is, not whether the trade has an edge.</li>
+        <li>In 8% to 17% of exits the future opened below the stop and was sold a typical 0.4% to 0.6% under it. A stop cannot protect against a gap, and thin next-month contracts fill worse.</li>
+      </ul>
+    </div>
+
+    <div class="fut-btc">
+      <h3 class="fut-bth">Choosing an entry</h3>
+      <p class="fut-kd">130,306 stock-days across 208 stocks. Each buys the future at the next open after a day that met the condition. After 0.1% costs.</p>
+      <div class="table-wrap">
+      <table class="data fut-table fut-btt">
+        <thead><tr><th>Condition on the day before entry</th><th class="num">Higher after 10 sessions</th><th class="num">Against the average future</th><th class="num">Win rate with the trailing stop</th><th class="num">Higher after 10, on the stock</th></tr></thead>
+        <tbody>
+        {% for name, up10, exc, swin, sup10, tone, kind, why in entries %}
+          <tr class="{{ 'fut-btgood' if tone == 'good' }}{{ 'fut-btbase' if kind == 'base' }}">
+            <td><span class="fut-btn">{{ name }}</span>{{ info(why) }}</td>
+            <td class="num"><b>{{ up10 }}</b></td><td class="num">{{ exc }}</td><td class="num">{{ swin }}</td><td class="num fut-mut">{{ sup10 }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <ul class="fut-btnotes">
+        <li><b>Higher after 10 sessions</b>: the chance the future is above your entry price 10 sessions later. <b>Against the average future</b>: the 10-session return compared with buying any future that same day, which removes the effect of the whole market rising. <b>Win rate with the trailing stop</b>: the same entries managed with "first stop held, then the 5-session low once up 2 ATR".</li>
+        <li>Counting up days, delivery and the open-interest change did not raise the odds. A large one-day rise and very heavy volume did, by a few points.</li>
+        <li>A future starts above the stock price and that premium shrinks to zero by expiry, so the base rate is 51% on the future against 53% on the stock.</li>
+      </ul>
+    </div>
+
+    <div class="fut-btc fut-btwide">
+      <h3 class="fut-bth">Top 3 by flow score, one lot</h3>
+      <p class="fut-kd">Every 10 sessions the three highest flow scores are picked (the tracker's checks on the last 10 sessions; named deals left out). One lot of the future is bought either at the next open after the stock's first day up 3% or more within 10 sessions (88 signals, about 32 trades a year) or straight away at the next open (201 signals, about 74 a year). Exit only at the trailing stop or at expiry. Dec 2023 to Aug 2026, after 0.1% costs.</p>
+      <div class="table-wrap">
+      <table class="data fut-table fut-btt fut-btt7">
+        <thead>
+          <tr><th rowspan="2">How the stop is moved</th><th class="num fut-btgrp" colspan="3">Bought after a 3% jump</th><th class="num fut-btgrp" colspan="3">Bought straight away</th></tr>
+          <tr><th class="num">Win rate</th><th class="num">Average per trade</th><th class="num">Average win / loss</th><th class="num">Win rate</th><th class="num">Average per trade</th><th class="num">Average win / loss</th></tr>
+        </thead>
+        <tbody>
+        {% for name, w1, a1, wl1, w2, a2, wl2, tone, why in top3 %}
+          <tr class="{{ 'fut-btgood' if tone == 'good' }}{{ 'fut-btbad' if tone == 'bad' }}">
+            <td><span class="fut-btn">{{ name }}</span>{{ info(why) }}</td>
+            <td class="num"><b>{{ w1 }}</b></td><td class="num">{{ a1 }}</td><td class="num">{{ wl1 }}</td>
+            <td class="num"><b>{{ w2 }}</b></td><td class="num">{{ a2 }}</td><td class="num">{{ wl2 }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <ul class="fut-btnotes">
+        <li><b>Average per trade</b> already contains the win rate: it is win rate × average win, less loss rate × average loss. Total profit is the average per trade × the number of trades.</li>
+        <li>A lower win rate means longer losing runs: at 42% expect a run of about 8 losses somewhere in 87 trades, at 51% about 6.</li>
+        <li><b>Second lot.</b> After a jump, adding one more lot once the price was 3 ATR above the entry raised the average (3 ATR stop +0.86%, first stop then 5-session low +0.74%) without making the worst losses larger. Adding after only 1 or 2 ATR lowered it.</li>
+        <li>About 87 and 200 trades: differences of a few tenths of a percent are within chance, and these are the best rows of many combinations tried on the same history.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="fut-btsrc fut-mut">Past results on daily prices, not a forecast; every rule earned most of its return in 2023 to 2024. ATR is the stock's average daily range over 14 sessions. Scripts and full output: <code>~/fno-agents/screens/2026-12-11_trailing/</code>.</p>
+</section>

@@ -311,6 +311,13 @@ def run(progress=None, sessions: int = DEFAULT_SESSIONS, client: nse.Client | No
             conn.rollback()
             warnings.append(f"history: {e}")
 
+        try:      # the score as at each new session, kept so the list can say "day N at +4" (after the history sync: the score reads it)
+            from app.futures import streak
+            streak.record(conn)
+        except Exception as e:  # noqa: BLE001
+            conn.rollback()
+            warnings.append(f"score history: {e}")
+
         latest = max(stored_sessions(conn), default="")
         store.set_meta(conn, "last_pull_at", _now())
         store.set_meta(conn, "last_pull_warnings", json.dumps(warnings[:20]))

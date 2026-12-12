@@ -353,7 +353,8 @@ def summary(D: dict, conn=None, symbol: str | None = None) -> dict:
     S["bull_flow"] = None if not oi0 else rnd(100.0 * (flow["LB"] + flow["SC"]) / oi0, 1)
     S["bear_flow"] = None if not oi0 else rnd(100.0 * (flow["SB"] + flow["LU"]) / oi0, 1)
     bf = mean([D["fvol"][i] for i in base])
-    S["futvol_ratio"] = rnd(mean([D["fvol"][i] for i in win]) / bf, 2) if bf else None
+    wf = mean([D["fvol"][i] for i in win])      # None when the stock had no futures in the window (it left F&O, as IREDA did after 24 Nov 2026)
+    S["futvol_ratio"] = rnd(wf / bf, 2) if bf and wf is not None else None
 
     # delivery-backed buildup: price up or down on fresh open interest and at least 1.5x the baseline's average delivered shares
     heavy = [i for i in win if dq[i] is not None and bdq and dq[i] >= HEAVY * bdq]

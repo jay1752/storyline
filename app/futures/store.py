@@ -168,6 +168,10 @@ CREATE TABLE IF NOT EXISTS agent_run (
 CREATE INDEX IF NOT EXISTS idx_agent_run_symbol ON agent_run(symbol, started_at);
 
 CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, value TEXT);
+
+-- the money-flow score as at each session's close, written after each pull (streak.py): the only derived figure kept, because "day N at +4" needs its history
+CREATE TABLE IF NOT EXISTS score_day (symbol TEXT NOT NULL, date TEXT NOT NULL, score INTEGER, PRIMARY KEY (symbol, date));
+CREATE INDEX IF NOT EXISTS idx_score_day_date ON score_day(date);
 """
 
 
