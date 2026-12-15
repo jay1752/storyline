@@ -407,6 +407,47 @@ def summary(D: dict, conn=None, symbol: str | None = None) -> dict:
     return S
 
 
+def score_short(D: dict, n: int = 5) -> int | None:
+    """The five back-tested checks on the last n sessions against the BASELINE sessions before them (fixed rules, no named deals), each +1/0/-1.
+
+    A second, faster reading shown beside the main score: high here and low on the 10-session score means new buying, the reverse means it is fading. The
+    thresholds are the fixed ones scaled to the shorter window as in ~/fno-agents/screens/2026-12-15_window/bt_window.py (flow gap and return against Nifty by
+    sqrt(n / WINDOW), backed days at least 2). It is not judged against the stock's own year, so it can differ from the main score's parts."""
+    k = D["n"]
+    w0 = k - n
+    if w0 < 10:
+        return None
+    win, base = list(range(w0, k)), list(range(max(0, w0 - BASELINE), w0))
+    c, pc, dq = D["c"], D["pc"], D["dq"]
+    if any(c[i] is None or pc[i] is None for i in win):
+        return None
+    f = (n / WINDOW) ** 0.5
+    d0 = base[-1]
+    with_oi = [i for i in base if D["oi_all"][i]]
+    oi0 = D["oi_all"][with_oi[-1]] if with_oi else None
+    if not oi0:
+        return None
+    flow = dict(LB=0.0, SB=0.0, SC=0.0, LU=0.0)
+    for i in win:
+        if D["cls"][i] and D["doi"][i] is not None:
+            flow[D["cls"][i]] += abs(D["doi"][i])
+    net = 100.0 * (flow["LB"] + flow["SC"] - flow["SB"] - flow["LU"]) / oi0
+    chg, nif = pct(c[-1], c[d0]), pct(D["nifty"][-1], D["nifty"][d0])
+    bdq, wdq = mean([dq[i] for i in base]), mean([dq[i] for i in win])
+    up = [c[i] > pc[i] for i in win]
+    brk = D.get("brk") or [False] * k
+    upq = mean([dq[i] for i, u in zip(win, up) if u])
+    dnq = mean([dq[i] for i, u in zip(win, up) if not u and not brk[i]])
+    heavy = [i for i in win if dq[i] is not None and bdq and dq[i] >= HEAVY * bdq]
+    nb, ns = sum(1 for i in heavy if D["cls"][i] == "LB"), sum(1 for i in heavy if D["cls"][i] == "SB")
+    need = max(2, round(K_BACKED_DAYS * n / WINDOW))
+    return (step(net, K_FLOW * f, -K_FLOW * f)
+            + (0 if not bdq or wdq is None or wdq / bdq < K_DELIV or chg is None else (1 if chg > 0 else -1 if chg < 0 else 0))
+            + (0 if chg is None or nif is None else step(chg - nif, K_REL * f, -K_REL * f))
+            + (step(upq / dnq, K_UP, K_DOWN) if upq and dnq else 0)
+            + (1 if nb >= need and nb > ns else -1 if ns >= need and ns > nb else 0))
+
+
 def _window_deals(conn, symbol: str, first: str, last: str) -> list[dict]:
     return [dict(r) for r in conn.execute("SELECT * FROM deal WHERE symbol = ? AND date BETWEEN ? AND ? ORDER BY date", (symbol, first, last))]
 

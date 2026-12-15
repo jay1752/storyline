@@ -285,3 +285,8 @@ tr.fut-sum td { border-top: 2px solid var(--border-strong); }
 /* "Day N at +5": how many sessions running the money-flow score has held +4 or more (streak.py); the first two days are highlighted */
 .fut-day { display: inline-block; margin: 0.15rem 0; padding: 0.05rem 0.4rem; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 0.7rem; white-space: nowrap; color: var(--muted); }
 .fut-day.new { border-color: var(--c-up); color: var(--c-up); font-weight: 600; }
+
+/* the 5-session score beside the main one (derive.score_short) */
+.fut-s5 { display: inline-block; margin: 0.15rem 0.25rem 0.15rem 0; padding: 0.05rem 0.4rem; border: 1px solid var(--border-strong); border-radius: 4px; font-size: 0.7rem; white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fut-s5.up { border-color: var(--c-up); color: var(--c-up); }
+.fut-s5.down { border-color: var(--c-down); color: var(--c-down); }

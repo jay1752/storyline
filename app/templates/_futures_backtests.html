@@ -60,6 +60,24 @@
    "Both strong conditions together. Only 495 cases, so treat the figure as rough."),
 ] %}
 
+{# The set-up tested on 15 Dec 2026 (~/fno-agents/screens/2026-12-15_window/bt_setup_entry.txt): columns are 10-session score top 5, then 5-session score top 3. #}
+{% set setup = [
+  ("Buy the next open after every trigger", "45%", "+0.23%", "+6.9% / −5.2%", "49%", "+0.51%", "+6.9% / −5.6%", "",
+   "The plain version: the stock is in the top names on the flow score, has a day up 3% or more within 5 sessions, and one lot is bought at the next session's open whatever that day looks like."),
+  ("Wait: the next day closes UP, buy that close", "51%", "+0.90%", "+7.3% / −5.9%", "54%", "+0.94%", "+7.0% / −6.3%", "good",
+   "After the 3% day you wait one session. If it closes above the 3% day's close, you buy at that close. This happens after about half the triggers, and it had the highest win rate in every version tested. For the 10-session score it was positive in 2024, 2025 and 2026."),
+  ("The next day closes DOWN, buy that close", "37%", "−0.32%", "+5.9% / −4.0%", "36%", "−0.22%", "+6.5% / −4.0%", "bad",
+   "The other half: the session after the 3% day closes below it and you buy that close as a pullback. About one trade in three wins."),
+  ("Buy if the next day trades above the 3% day's high", "48%", "+0.21%", "+6.5% / −5.5%", "52%", "+0.36%", "+6.4% / −6.1%", "",
+   "A buy order resting just above the 3% day's high. It fills on about three triggers in four. Better than a dip, weaker than waiting for the close."),
+  ("Buy a dip 1% under the 3% day's close", "36%", "0.00%", "+7.9% / −4.5%", "42%", "+0.56%", "+7.8% / −4.7%", "",
+   "A limit order 1% under the 3% day's close, filled only if the next day falls that far (about half the time). The pullback is real, but the stocks that fall to the limit fail more often."),
+  ("Buy a dip 2% under the 3% day's close", "32%", "+0.38%", "+9.2% / −3.8%", "29%", "−0.07%", "+9.1% / −3.9%", "",
+   "A deeper limit, filled on about three triggers in ten. Losses are the smallest because you buy closer to the stop, but fewer than one trade in three wins and the years disagree."),
+  ("Buy if the next day falls under the 3% day's low", "19%", "−0.54%", "+9.7% / −2.9%", "20%", "−0.35%", "+9.7% / −2.9%", "bad",
+   "The whole 3% day is given back the next session (about one trigger in nine). Four in ten of these are stopped the same day. Few trades, so treat the figures loosely."),
+] %}
+
 {% set top3 = [
   ("Previous close", "12%", "−0.15%", "+2.4% / −0.5%", "14%", "+0.03%", "+2.0% / −0.3%", "bad",
    "The stop is moved up to each day's closing price. The trade is closed almost at once in both versions."),
@@ -136,6 +154,35 @@
       </ul>
     </div>
 
+    <div class="fut-btc fut-btwide" id="fut-bt-setup">
+      <h3 class="fut-bth">The set-up: flow score, a 3% day, then the entry</h3>
+      <p class="fut-kd">Every session the highest flow scores are picked. The trigger is a single day up 3% or more within the next 5 sessions (about 85% of picks never trigger). One lot of the future is bought on the session after the trigger, in one of the ways below. Stop: the first stop is held, then the 3-session low once the trade is up 2 ATR; otherwise the trade runs to expiry. Mar 2024 to Sep 2026, after 0.1% costs. Tested 15 Dec 2026.</p>
+      <div class="table-wrap">
+      <table class="data fut-table fut-btt fut-btt7">
+        <thead>
+          <tr><th rowspan="2">Entry on the session after the 3% day</th><th class="num fut-btgrp" colspan="3">10-session score, top 5 (389 triggers)</th><th class="num fut-btgrp" colspan="3">5-session score, top 3 (297 triggers)</th></tr>
+          <tr><th class="num">Win rate</th><th class="num">Average per trade</th><th class="num">Average win / loss</th><th class="num">Win rate</th><th class="num">Average per trade</th><th class="num">Average win / loss</th></tr>
+        </thead>
+        <tbody>
+        {% for name, w1, a1, wl1, w2, a2, wl2, tone, why in setup %}
+          <tr class="{{ 'fut-btgood' if tone == 'good' }}{{ 'fut-btbad' if tone == 'bad' }}">
+            <td><span class="fut-btn">{{ name }}</span>{{ info(why) }}</td>
+            <td class="num"><b>{{ w1 }}</b></td><td class="num">{{ a1 }}</td><td class="num">{{ wl1 }}</td>
+            <td class="num"><b>{{ w2 }}</b></td><td class="num">{{ a2 }}</td><td class="num">{{ wl2 }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      <ul class="fut-btnotes">
+        <li><b>Up beats the pullback.</b> A stock that follows its 3% day with another up close won 51% to 54% of the time; one that closed down won about 36%. Buying at the close means acting in the last minutes of the session.</li>
+        <li><b>How many sessions the score looks at</b> mattered little: on the whole F&amp;O list 10 and 20 sessions came out level, 5 and 15 slightly lower and 30 worst. Without the 3% day the score added nothing at any length (a random future lost about 0.5% a trade with these stops).</li>
+        <li><b>Other stops, same picks, bought at the next open:</b> leaving the first stop in place averaged +1.21% a trade (10-session score, top 5) and +0.93% (5-session score, top 3) with 37% to 38% wins; 3 ATR under the highest price +0.36% and +0.75%.</li>
+        <li><b>The trigger</b> is one day up 3%, not a 3% rise spread over several days (that version did worse), and waiting 5 sessions for it was slightly better than waiting 10. The result lives in the top 3 to 5 names; taking every stock at +4 gave nothing.</li>
+        <li>110 to 310 trades a row, so each average is good to about ±0.5%, and these are the best rows of well over a hundred combinations tried on the same history.</li>
+      </ul>
+    </div>
+
     <div class="fut-btc fut-btwide">
       <h3 class="fut-bth">Top 3 by flow score, one lot</h3>
       <p class="fut-kd">Every 10 sessions the three highest flow scores are picked (the tracker's checks on the last 10 sessions; named deals left out). One lot of the future is bought either at the next open after the stock's first day up 3% or more within 10 sessions (88 signals, about 32 trades a year) or straight away at the next open (201 signals, about 74 a year). Exit only at the trailing stop or at expiry. Dec 2023 to Aug 2026, after 0.1% costs.</p>
@@ -161,8 +208,9 @@
         <li>A lower win rate means longer losing runs: at 42% expect a run of about 8 losses somewhere in 87 trades, at 51% about 6.</li>
         <li><b>Second lot.</b> After a jump, adding one more lot once the price was 3 ATR above the entry raised the average (3 ATR stop +0.86%, first stop then 5-session low +0.74%) without making the worst losses larger. Adding after only 1 or 2 ATR lowered it.</li>
         <li>About 87 and 200 trades: differences of a few tenths of a percent are within chance, and these are the best rows of many combinations tried on the same history.</li>
+        <li><b>Read this table with care (15 Dec 2026).</b> Its picks were made every 10 sessions, and the result depends on which sessions those happen to be: started on different dates, the same rule after a 3% jump gave −0.39% with the 3 ATR stop and +0.37% with the stop never moved. Picking every session it gave −0.36% and +0.68%. The set-up table above uses every-session picks.</li>
       </ul>
     </div>
   </div>
-  <p class="fut-btsrc fut-mut">Past results on daily prices, not a forecast; every rule earned most of its return in 2023 to 2024. ATR is the stock's average daily range over 14 sessions. Scripts and full output: <code>~/fno-agents/screens/2026-12-11_trailing/</code>.</p>
+  <p class="fut-btsrc fut-mut">Past results on daily prices, not a forecast; every rule earned most of its return in 2023 to 2024. ATR is the stock's average daily range over 14 sessions. Scripts and full output: <code>~/fno-agents/screens/2026-12-11_trailing/</code> and <code>~/fno-agents/screens/2026-12-15_window/</code>.</p>
 </section>
