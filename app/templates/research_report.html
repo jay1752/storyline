@@ -49,7 +49,7 @@
     {% if report %}<button class="btn" type="button" id="rs-pdf-open"><svg class="icon icon-sm"><use href="#i-copy"/></svg>Save as PDF</button>{% endif %}
     {% if pos.status == 'active' and rule_sets %}<label class="rs2-rs no-print">Check it against <select id="rs-rules" class="form-input" aria-label="Rules to check against" {{ 'disabled' if busy else '' }}>
       <option value="">{{ 'My rules' }}</option>{% for x in rule_sets %}<option value="{{ x.id }}" {{ 'selected' if assigned_set_id == x.id else '' }}>{{ x.name }}</option>{% endfor %}</select></label>{% endif %}
-    {% if pos.status == 'active' %}<button class="btn btn-primary" type="button" id="rs-go" data-id="{{ pos.id }}" {{ 'disabled' if busy or left_today == 0 else '' }}>{{ 'Writing…' if busy else ('Generate a new report' if report else 'Generate the report') }}</button>{% endif %}
+    {% if pos.status == 'active' %}<button class="btn btn-primary" type="button" id="rs-go" data-id="{{ pos.id }}" {{ 'disabled' if busy or (left_today == 0 and not no_limit) else '' }}>{{ 'Writing…' if busy else ('Generate a new report' if report else 'Generate the report') }}</button>{% endif %}
   </div>
 </div>
 
@@ -70,7 +70,7 @@
 <div class="card no-print"><div class="card-body rs-intro">
   <h2 class="card-title">A long, sourced report on this company</h2>
   <p>You ask for it, the AI model in your settings writes it. It reads our figures, the Company section, the shareholding filing, the latest call transcripts, investor presentation and results filing, and recent headlines. Every claim cites its source, and the report ends with what would change the view and what we could not establish.</p>
-  <p class="rs-fine">You have {{ left_today }} of {{ per_day }} reports left today.</p>
+  <p class="rs-fine">{% if no_limit %}No daily limit applies to the platform admin.{% else %}You have {{ left_today }} of {{ per_day }} reports left today.{% endif %}</p>
 </div></div>
 {% endif %}
 

@@ -119,6 +119,16 @@ def is_pro(user_id: int) -> bool:
         return False
 
 
+def is_admin(user_id: int) -> bool:
+    """The platform admin (users.is_platform_admin): no count limits on deep research or on stories run by hand."""
+    try:
+        with get_users_conn() as u:
+            r = u.execute("SELECT is_platform_admin FROM users WHERE id = ?", (user_id,)).fetchone()
+        return bool(r and r["is_platform_admin"])
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def plan_name(user_id: int) -> str:
     return "pro" if is_pro(user_id) else "free"
 
@@ -169,6 +179,8 @@ def research_running(user_id: int) -> bool:
 
 
 def research_block_reason(user_id: int) -> str | None:
+    if is_admin(user_id):  # no month or day cap; still one report at a time
+        return "One report is still being written. Start the next when it finishes." if research_running(user_id) else None
     c = caps(user_id)
     if research_this_month(user_id) >= c["research_month"]:
         n = c["research_month"]
@@ -186,6 +198,8 @@ def story_manual_count(user_id: int, since: str) -> int:
 
 
 def story_block_reason(user_id: int) -> str | None:
+    if is_admin(user_id):
+        return None
     c = caps(user_id)
     if story_manual_count(user_id, month_start_utc()) >= c["story_manual_month"]:
         return f"You've used this month's {c['story_manual_month']} manual stories on the platform's AI key. It resets on the 1st. " + upgrade_hint(user_id)
@@ -197,6 +211,6 @@ def story_block_reason(user_id: int) -> str | None:
 def usage_summary(user_id: int) -> dict:
     """What this person has used against their allowance (platform key), for the Plan card."""
     c = caps(user_id)
-    return {"plan": plan_name(user_id), "caps": c,
+    return {"plan": plan_name(user_id), "caps": c, "admin": is_admin(user_id),
             "chat_week": chat_tokens_this_week(user_id), "chat_day": chat_tokens_today(user_id),
             "research_month": research_this_month(user_id), "story_month": story_manual_count(user_id, month_start_utc())}

@@ -266,7 +266,7 @@ def management_analyze(request: Request, position_id: int):
         today = u.execute("SELECT COUNT(*) FROM insight_runs WHERE user_id = ? AND trigger = 'manual' AND started_at > datetime('now', '-1 day')", (user_id,)).fetchone()[0]
     if recent:
         return JSONResponse({"error": "This stock was analysed a moment ago — give it a couple of minutes."}, status_code=429)
-    if today >= MANUAL_PER_DAY:
+    if today >= MANUAL_PER_DAY and not request.state.is_admin:
         return JSONResponse({"error": f"You've used today's {MANUAL_PER_DAY} manual analyses. The daily job still runs automatically."}, status_code=429)
     from app.ai import limits
     if limits.on_platform_key(user_id):
@@ -312,7 +312,7 @@ async def research_start(request: Request, position_id: int):
             if "still being written" not in block:
                 limits.record("research", {"platform": True}, None, user_id, status="blocked")
             return JSONResponse({"error": block, "need_key": True, "upgrade": not limits.is_pro(user_id)}, status_code=402 if "still being written" not in block else 429)
-    if research.used_today(user_id) >= research.MANUAL_PER_DAY:
+    if research.used_today(user_id) >= research.MANUAL_PER_DAY and not request.state.is_admin:
         return JSONResponse({"error": f"You've started today's {research.MANUAL_PER_DAY} reports. Try again tomorrow."}, status_code=429)
     try:
         body = await request.json()
@@ -355,7 +355,7 @@ def research_page(request: Request, position_id: int, report_id: int | None = No
     report = json.loads(row["report_json"]) if row and row["report_json"] else None
     return templates.TemplateResponse("research_report.html", {
         "request": request, "active_nav": "management", "pos": pos, "row": row, "report": report, "busy": busy, "history": history,
-        "left_today": max(0, research.MANUAL_PER_DAY - research.used_today(user_id)), "per_day": research.MANUAL_PER_DAY,
+        "left_today": max(0, research.MANUAL_PER_DAY - research.used_today(user_id)), "per_day": research.MANUAL_PER_DAY, "no_limit": request.state.is_admin,
         "rule_sets": rule_sets, "assigned_set_id": a_id})
 
 
