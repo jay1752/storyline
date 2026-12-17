@@ -553,7 +553,7 @@ def _generate(chain: list[dict], prompt: str, system: str, user_id: int | None =
                     if not any(w in t for w in ("tool_use_failed", "tool call validation", "did not match schema", "unexpectedmodelbehavior", "validation error", "does not support tool", "tool use")):
                         raise
                     result = Agent(model=link["model"], system_prompt=system, output_type=PromptedOutput(Report)).run_sync(prompt)
-                limits.record("research", link, result.usage(), user_id)
+                limits.record("research", link, limits.usage_of(result), user_id)
                 return result.output, link
             except Exception as e:  # noqa: BLE001
                 logger.warning("research: %s failed (attempt %d): %s: %s", link["label"], attempt + 1, type(e).__name__, str(e)[:200])

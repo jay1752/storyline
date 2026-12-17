@@ -263,7 +263,7 @@ def _generate_narrative(system: str, user: str) -> tuple[str | None, str | None]
         try:
             agent = Agent(model=link["model"], system_prompt=system)
             res = agent.run_sync(user)
-            limits.record("briefing", link, res.usage())
+            limits.record("briefing", link, limits.usage_of(res))
             text = str(res.output).strip()
             text = _tidy(re.sub(r"^```(?:markdown)?\s*|\s*```$", "", text).strip())
             if _valid_narrative(text):

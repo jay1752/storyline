@@ -67,6 +67,16 @@ def on_platform_key(user_id: int) -> bool:
     return bool(chain) and bool(chain[0].get("platform"))
 
 
+def usage_of(result):
+    """The RunUsage of a pydantic_ai result. `usage` is a property in the version we run (2.x) and was a method before: accept both.
+    Never raises: a finished answer must not be thrown away because its token count could not be read."""
+    try:
+        u = getattr(result, "usage", None)
+        return u() if callable(u) else u
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def record(feature: str, link: dict | None, usage=None, user_id: int | None = None, status: str = "ok") -> None:
     """Log one model call. `usage` is a pydantic_ai RunUsage (or None). Never raises: logging must not break a feature."""
     try:

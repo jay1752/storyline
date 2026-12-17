@@ -566,7 +566,7 @@ def _generate(chain: list[dict], prompt: str, system: str | None = None, user_id
                         raise
                     logger.info("insights: %s can't do tool-call output (%s); retrying as prompted JSON", link["label"], type(first).__name__)
                     result = Agent(model=link["model"], system_prompt=system or SYSTEM_PROMPT, output_type=PromptedOutput(Analysis)).run_sync(prompt)
-                limits.record("story", link, result.usage(), user_id)
+                limits.record("story", link, limits.usage_of(result), user_id)
                 return result.output, link
             except Exception as e:  # noqa: BLE001
                 logger.warning("insights: %s failed (attempt %d): %s: %s", link["label"], attempt + 1, type(e).__name__, str(e)[:200])

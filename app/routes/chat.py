@@ -114,7 +114,7 @@ async def _run_events(prompt, model, message_history, instructions):
                     first = False
                     emitted = True
                     yield "text", text
-        yield "usage", run.usage()
+        yield "usage", limits.usage_of(run)
         yield "done", run.result.all_messages()
 
 
