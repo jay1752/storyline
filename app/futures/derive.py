@@ -560,8 +560,13 @@ def gates(conn, symbol: str) -> dict:
     ban_day = conn.execute("SELECT MAX(date) FROM ban_day").fetchone()[0]
     banned = bool(ban_day and conn.execute("SELECT 1 FROM ban_day WHERE date = ? AND symbol = ?", (ban_day, symbol)).fetchone())
     res = conn.execute("SELECT MIN(date) FROM event WHERE symbol = ? AND kind = 'meeting' AND date > ? AND (title LIKE '%Result%' OR text LIKE '%financial results%')", (symbol, last or "")).fetchone()[0]
+    # A stock NSE is removing from F&O gets no new month: its furthest contract stops short of the market's. Until that last expiry every holder has to close
+    # out, which the flow checks read as short covering and "money in" (INOXWIND, Dec 2026), so the list and the plan say so.
+    far = conn.execute("SELECT MAX(expiry) FROM fut_day WHERE date = ?", (last or "",)).fetchone()[0]
+    own = conn.execute("SELECT MAX(expiry) FROM fut_day WHERE date = ? AND symbol = ?", (last or "", symbol)).fetchone()[0]
     return dict(mwpl=(100.0 * mw["fut_equiv_oi"] / mw["mwpl"]) if mw and mw["mwpl"] else None, mwpl_date=mw["date"] if mw else None,
-                banned=banned, ban_day=ban_day, ban_known=bool(ban_day), next_results=res)
+                banned=banned, ban_day=ban_day, ban_known=bool(ban_day), next_results=res,
+                last_expiry=own, leaving=bool(far and own and own < far))
 
 
 def money_label(score) -> str:

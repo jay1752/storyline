@@ -81,6 +81,8 @@ def _fetch_runs(conn, q: Optional[str] = None, cap: int = 25):
 TABS = [("ingestion", "Data ingestion"), ("users", "Users"), ("rules", "Platform rules"), ("agents", "Trading agents")]
 if futures.enabled():   # local-only tab (app/futures): never on the deployed app
     TABS.append(("futures", "Futures tracker"))
+    TABS.append(("sectors2", "Sector rotation"))   # runs, phases, triggers, back-test cards and the portfolio overlay (app/futures/sector2_views.py, sector_bt.py)
+    TABS.append(("backtests", "Futures back-tests"))   # the back-test reference cards, on a tab of their own (routes/futures.py)
     TABS.append(("options", "Options lab"))
 
 

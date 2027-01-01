@@ -104,6 +104,44 @@ CREATE TABLE IF NOT EXISTS mkt_hist (
     nifty REAL, vix REAL, fii_cash REAL, dii_cash REAL, fii_stk_net REAL, fii_idx_ls REAL, bull_share REAL
 );
 
+-- Outside numbers that move foreign money (world.py): US 5- and 10-year yields in percent, Brent and WTI crude in dollars; finished daily closes.
+CREATE TABLE IF NOT EXISTS world_day (
+    name TEXT NOT NULL, date TEXT NOT NULL, close REAL,
+    PRIMARY KEY (name, date)
+);
+
+-- Sector money flow tab (sector_src.py fills these, sector_calc.py reads them). Raw inputs only: every ranking is worked out when the page is built.
+-- The sector map: every Nifty 500 stock with NSE's industry (the same 22 names NSDL's FPI file uses) and its Nifty 500 weight, the cap weight inside an industry.
+CREATE TABLE IF NOT EXISTS sector_stock (
+    symbol TEXT PRIMARY KEY, name TEXT, industry TEXT, isin TEXT, weight REAL, updated TEXT
+);
+-- Members of the sector indices laid over the industries (index_name as index_day spells it); weight in percent, NULL where NSE's tracker has no such index.
+CREATE TABLE IF NOT EXISTS index_member (
+    index_name TEXT NOT NULL, symbol TEXT NOT NULL, weight REAL, updated TEXT,
+    PRIMARY KEY (index_name, symbol)
+);
+CREATE TABLE IF NOT EXISTS member_log (     -- a stock entering or leaving an index or the Nifty 500, as each refresh finds it
+    index_name TEXT NOT NULL, symbol TEXT NOT NULL, date TEXT NOT NULL, change TEXT NOT NULL,   -- added | removed
+    PRIMARY KEY (index_name, symbol, date, change)
+);
+CREATE TABLE IF NOT EXISTS index_hist (     -- long daily history of the sector indices and the benchmarks (niftyindices.com), closes; pe, pb and yield where fetched
+    name TEXT NOT NULL, date TEXT NOT NULL, close REAL, pe REAL, pb REAL, div_yield REAL,
+    PRIMARY KEY (name, date)
+);
+CREATE TABLE IF NOT EXISTS index_turn (     -- the Volume and Turnover (rupees crore) columns of NSE's all-indices file, which index_day does not keep
+    name TEXT NOT NULL, date TEXT NOT NULL, volume REAL, turnover_cr REAL,
+    PRIMARY KEY (name, date)
+);
+CREATE TABLE IF NOT EXISTS fpi_sector (     -- NSDL's fortnightly sector-wise FPI file, equity only, rupees crore; published = the file's own date
+    sector TEXT NOT NULL, period_end TEXT NOT NULL, published TEXT, equity_net REAL, equity_auc REAL,
+    PRIMARY KEY (sector, period_end)
+);
+CREATE TABLE IF NOT EXISTS eq_hist (        -- daily cash rows of every stock on the sector map, back to Nov 2022 (the long delivery file, then cash_day)
+    symbol TEXT NOT NULL, date TEXT NOT NULL, prev_close REAL, close REAL, vwap REAL, volume REAL, delivered REAL,
+    PRIMARY KEY (symbol, date)
+);
+CREATE INDEX IF NOT EXISTS idx_eq_hist_date ON eq_hist(date);
+
 -- Position-limit use (MWPL) per stock, from NSE's combineoi file for each day.
 CREATE TABLE IF NOT EXISTS mwpl_day (
     symbol TEXT NOT NULL, date TEXT NOT NULL,

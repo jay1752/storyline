@@ -105,6 +105,14 @@ def overview(conn, tracked_symbols: list[str], plans: dict) -> dict:
         cards["positions"].update(ctx=history.ctx_text(ctx.get("fii_stk"), "the last 52 weeks"), ls_ctx=history.ctx_text(ctx.get("fii_ls"), "the last 52 weeks"))
     if "vix" in ctx:
         cards["vix"] = dict(value=ctx["vix"]["value"], ctx=history.ctx_text(ctx["vix"]))
+    try:      # India VIX, US yields and crude oil: the outside numbers that move foreign money (world.py)
+        from app.futures import world
+        world.refresh_in_background(conn)
+        cards["world"] = world.cards(conn, last)
+        if "vix" in cards["world"] and "vix" in cards:
+            cards["world"]["vix"]["ctx"] = cards["vix"]["ctx"]
+    except Exception:  # noqa: BLE001 - a database from before world_day existed, opened read-only
+        cards["world"] = {}
     # coming up: exchange holidays and the next monthly expiry in the next three weeks, plus the results dates of tracked stocks
     horizon = (date.fromisoformat(last) + timedelta(days=24)).isoformat()
     ups = []
@@ -210,7 +218,7 @@ def positions(conn, symbols: list[str], plans: dict, last: str) -> list[dict]:
     return out
 
 
-def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score") -> dict:
+def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score5") -> dict:
     sess = derive.sessions(conn)
     if not sess:
         return dict(empty=True, status=status_line(conn), scope=scope, q=q, sort=sort, counts={}, groups=[])
@@ -258,25 +266,26 @@ def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score") -> dic
             close=D["c"][-1], chg=D["chg"][-1], ret=S.get("chg2w"), rel=S.get("rel_nifty"), strips=strips(D), score=S.get("score"), parts=list(S["parts"].values()) if S.get("parts") else [],
             money=S.get("money"), enough=S.get("enough"), score_old=S.get("score_legacy"), year_x=(S.get("own") or {}).get("x250"), year_pct=(S.get("own") or {}).get("pct"),
             stage=trend.get("stage"), stage_slope=trend.get("wma30_slope"), stage_mrs=trend.get("mrs"), oi_chg=S.get("oi_chg_pct"), basis=derive.pct(near["close"], near["underlying"]) if near else None,
-            mwpl=G.get("mwpl"), banned=G.get("banned"), results=G.get("next_results"), fno_since=S.get("fno_since"),
+            mwpl=G.get("mwpl"), banned=G.get("banned"), results=G.get("next_results"), fno_since=S.get("fno_since"), leaving=G.get("last_expiry") if G.get("leaving") else None,
             plan_status=status, headline=p.get("headline"), risk=risk, triggers_met=sum(1 for x in trig if x["state"] == "met"), triggers_n=len(trig),
             run=run, last_label=d_label(D["last"]),
-            score5=derive.score_short(D),
+            score5=derive.score_short(D), score3=derive.score_short(D, n=3),
             fresh=held.get(s), fresh_label=streak.label(held.get(s), S.get("score")),
             fresh_since=d_short((held.get(s) or {}).get("since5") or (held.get(s) or {}).get("since4")) if held.get(s) else None))
     key = {"score": lambda r: (-(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0)), "return": lambda r: -(r["ret"] if r["ret"] is not None else -999),
            "name": lambda r: r["symbol"], "results": lambda r: (r["results"] or "9999",),
            "score5": lambda r: (-(r["score5"] if r.get("score5") is not None else -99), -(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0)),
+           "score3": lambda r: (-(r["score3"] if r.get("score3") is not None else -99), -(r["score5"] if r.get("score5") is not None else -99), -(r["rel"] or 0)),
            # newly strong first: stocks at +4 or more by how recently they got there (day 1 first), +5 ahead of +4 on the same day; the rest after, by score
            "fresh": lambda r: ((0, (r["fresh"]["day5"] if (r["score"] or 0) >= streak.TOP and r["fresh"]["day5"] else r["fresh"]["day4"]), -(r["score"] or 0), -(r["rel"] or 0))
                                if r.get("fresh_label") else (1, 0, -(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0))),
            # heavy up days first (the last session, then one and two sessions back), biggest delivered rupees first; everything else after, by delivered rupees
            "buying": lambda r: (((r["buy"] or {}).get("ago") if (r["buy"] or {}).get("ago") is not None else 9), -((r["buy"] or {}).get("dlv_cr") or 0))
-           }.get(sort, None) or (lambda r: (-(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0)))
+           }.get(sort, None) or (lambda r: (-(r["score5"] if r.get("score5") is not None else -99), -(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0)))
     rows.sort(key=key)
     if scope == "all":
         how = ("buying with volume (heavy up days in the last 3 sessions first)" if sort == "buying"
-               else "newest at +4 or more first (day 1, then day 2, ...)" if sort == "fresh" else "5-session score" if sort == "score5" else sort)
+               else "newest at +4 or more first (day 1, then day 2, ...)" if sort == "fresh" else "5-session score" if sort == "score5" else "3-session score" if sort == "score3" else "10-session score" if sort == "score" else sort)
         groups = [dict(key="all", title="Tracked: every F&O stock", note=f"{len(rows)} shown · sorted by {how}", rows=rows)]
     else:
         groups = []

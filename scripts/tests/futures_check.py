@@ -404,7 +404,7 @@ with store.connect() as conn:
           ba and ba["heavy"] and ba["ago"] == 0 and rws[0]["symbol"] == "AAA" and len(rws) == len(views.list_page(conn, "all")["groups"][0]["rows"]) and all(x is not None for x in firsts[:nflag]) and all(x is None for x in firsts[nflag:])
           and all((firsts[i], -((rws[i]["buy"] or {}).get("dlv_cr") or 0)) <= (firsts[i + 1], -((rws[i + 1]["buy"] or {}).get("dlv_cr") or 0)) for i in range(max(nflag - 1, 0))), str(firsts))
     check("the sort note says what it sorts by, and the other sorts are unchanged", "buying with volume" in views.list_page(conn, "all", "", "buying")["groups"][0]["note"]
-          and views.list_page(conn, "all", "", "score")["groups"][0]["note"].endswith("sorted by score") and views.list_page(conn, "all", "", "return")["groups"][0]["note"].endswith("sorted by return"))
+          and views.list_page(conn, "all", "", "score")["groups"][0]["note"].endswith("sorted by 10-session score") and views.list_page(conn, "all")["groups"][0]["note"].endswith("sorted by 5-session score") and views.list_page(conn, "all", "", "return")["groups"][0]["note"].endswith("sorted by return"))
     conn.execute("UPDATE hist_day SET close = ?, volume = ?, delivered = ? WHERE symbol = 'AAA' AND date = ?", (keep["close"], keep["volume"], keep["delivered"], keep["date"]))
     conn.commit()
     history.forget()

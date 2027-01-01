@@ -318,6 +318,30 @@ def run(progress=None, sessions: int = DEFAULT_SESSIONS, client: nse.Client | No
             conn.rollback()
             warnings.append(f"score history: {e}")
 
+        try:      # US yields and crude oil for the overview tiles; an extra, so a Yahoo failure only leaves a warning
+            from app.futures import world
+            n_world, problems = world.fetch(conn)
+            tick(n_world)
+            warnings.extend(f"world: {p}" for p in problems)
+        except Exception as e:  # noqa: BLE001
+            conn.rollback()
+            warnings.append(f"world: {e}")
+
+        try:      # the sector tab's inputs: the map, index members and weights, index history, NSDL's fortnight file, the stock rows (sector_src.py)
+            from app.futures import sector_calc, sector_src
+            n_sec, problems = sector_src.refresh(conn, client)
+            tick(n_sec)
+            warnings.extend(problems)
+            sector_calc.forget()
+            try:      # runs, phases, triggers and back-test cards for the Sector rotation tab, recomputed on the data just stored (sector_bt.py)
+                from app.futures import sector_bt
+                sector_bt.refresh(conn)
+            except Exception as e:  # noqa: BLE001 - soft: the tab recomputes on its next load
+                warnings.append(f"sector back-tests: {e}")
+        except Exception as e:  # noqa: BLE001
+            conn.rollback()
+            warnings.append(f"sectors: {e}")
+
         latest = max(stored_sessions(conn), default="")
         store.set_meta(conn, "last_pull_at", _now())
         store.set_meta(conn, "last_pull_warnings", json.dumps(warnings[:20]))

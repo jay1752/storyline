@@ -1,0 +1,404 @@
+{% from "_futures_macros.html" import disclaimer %}
+{# Sector rotation: the redesign of Sector money flow. futures.css carries the s2-* styles. #}
+{% macro sg(x, d=1, unit='') -%}{% if x is none or x is undefined %}—{% else %}{{ ('%+.' ~ d ~ 'f')|format(x) }}{{ unit }}{% endif %}{%- endmacro %}
+{% macro n0(x) -%}{% if x is none or x is undefined %}—{% else %}{{ '{:,.0f}'.format(x) }}{% endif %}{%- endmacro %}
+{% macro quad(t) -%}{% if t %}<span class="sec-q q-{{ t.quad[:4]|lower }}">{{ t.quad }}</span>{% else %}<span class="fut-mut">—</span>{% endif %}{%- endmacro %}
+{% set PN = {'leading': 'Leading', 'starting': 'Starting', 'falling': 'Falling', 'turning': 'Turning'} %}
+{% macro ph(run) -%}{% if run %}<span class="s2-ph p-{{ run.phase }}">{{ PN[run.phase] }}</span>{% if run.fading %}<span class="s2-ph p-fade" title="5% or more off its peak; at 8% the run counts as over">fading</span>{% endif %}{% else %}<span class="fut-mut">—</span>{% endif %}{%- endmacro %}
+{% macro dots(t) -%}<span class="s2-dots">{% for k, lab in [('breadth', 'Breadth'), ('deliv', 'Delivery'), ('fut', 'Futures'), ('fpi', 'FPI')] %}{% if t[k] is defined %}<i class="s2-d t-{{ t[k] }}" title="{{ lab }}: {{ 'money in' if t[k] == 'in' else 'money out' if t[k] == 'out' else 'neither' }}"></i>{% endif %}{% endfor %}</span>{%- endmacro %}
+{% macro trig(t) -%}{% if t %}{{ t.label|replace(' against the market', '') }}{% if t.thin %} <span class="s2-chip thin" title="Fewer than 25 cases">thin</span>{% endif %}<span class="sec-sub">{{ t.h1 }}% / {{ t.h2 }}% against {{ t.base }}%</span>{% else %}<span class="s2-chip">none held</span>{% endif %}{%- endmacro %}
+<div class="fut sec s2" id="s2-root">
+
+<section class="section">
+  <div class="section-head">
+    <div>
+      <h2 class="section-title">Sector rotation <span class="badge accent">local only</span></h2>
+      <span class="section-note">Where each sector is in its run against the market, the money behind it, and what back-tests say about getting in and out</span>
+    </div>
+  </div>
+
+  {% if v.empty %}
+  <div class="card fut-empty"><div class="card-body">
+    <h3 class="section-title">No sector map yet</h3>
+    <p class="prose">The next pull of NSE files (Futures tracker → Pull latest NSE files) downloads the Nifty 500 list, the sector index members, the index history and NSDL's fortnightly files, and this page fills in.</p>
+  </div></div>
+  {% else %}
+  {% set st = v.status %}{% set m = v.market %}{% set c = v.cards %}
+  <div class="fut-status" role="status">
+    <span class="fut-dotl live"></span>
+    <span>Prices, delivery and futures to <b>{{ st.last_label }}</b> · flow scores as at {{ st.score_date|fshort }} ·
+      {% if st.fpi_period %}FPI money to the fortnight ended {{ st.fpi_period|fshort }}{% if st.fpi_published %} (published {{ st.fpi_published|fshort }}){% endif %} ·{% endif %}
+      runs, triggers and back-tests recomputed {{ v.bt.computed or 'not yet' }}{% if v.bt.asof and v.bt.asof != v.last %} <b class="neg">on index closes to {{ v.bt.asof|fshort }}</b>{% endif %}.</span>
+  </div>
+
+  <div class="fut-filters">
+    <div class="fut-seg s2-view" role="tablist" aria-label="View">
+      <a href="#" class="{{ 'on' if v.view == 'simple' }}" data-s2-go="{{ v.q(view='simple') }}">Simple view</a>
+      <a href="#" class="{{ 'on' if v.view == 'detailed' }}" data-s2-go="{{ v.q(view='detailed') }}">Detailed view</a>
+    </div>
+    <div class="fut-seg" role="tablist" aria-label="Grid">
+      <a href="#" class="{{ 'on' if v.grid == 'industry' }}" data-s2-go="{{ v.q(grid='industry') }}">Industries <i>{{ v.counts.industry }}</i></a>
+      <a href="#" class="{{ 'on' if v.grid == 'index' }}" data-s2-go="{{ v.q(grid='index') }}">Sector indices <i>{{ v.counts.index }}</i></a>
+      <a href="#" class="{{ 'on' if v.grid == 'theme' }}" data-s2-go="{{ v.q(grid='theme') }}">Themes <i>{{ v.counts.theme }}</i></a>
+    </div>
+    <div class="fut-seg" role="tablist" aria-label="Speed">
+      <a href="#" class="{{ 'on' if v.speed == 'fut' }}" data-s2-go="{{ v.q(speed='fut') }}">Futures view</a>
+      <a href="#" class="{{ 'on' if v.speed == 'cash' }}" data-s2-go="{{ v.q(speed='cash') }}">Portfolio view</a>
+    </div>
+  </div>
+
+  {% if v.view == 'simple' %}
+  {# ------------------------------------------------------------------ today in one line #}
+  {% set h = v.headline %}
+  <div class="fut-card s2-head">
+    <div class="s2-say">
+      <span class="kpi-label">Today in one line</span>
+      <p class="s2-line">{{ h.lead }}{% if h.ups %} <span class="pos">{{ h.ups|join(', ') }}</span> lead{% endif %}{% if h.dns %}{{ ', while' if h.ups else '' }} <span class="neg">{{ h.dns|join(', ') }}</span> {{ 'are' if h.dns|length > 1 else 'is' }} being sold{% endif %}.</p>
+      <p class="fut-mut s2-sub">{{ h.n_up }} of {{ v.board|length }} are in a run ahead of the market, {{ h.n_dn }} are behind it. {{ h.n_turn }} of the laggards have started to lift off their lows{% if h.n_fade %}, and {{ h.n_fade }} of the leaders {{ 'are' if h.n_fade > 1 else 'is' }} fading{% endif %}.{% if v.grid == 'industry' %} An industry's run is measured on its nearest NSE sector index where there is one.{% endif %}</p>
+    </div>
+    <div class="s2-facts">
+      <div><span class="fut-mut">Nifty 500, 1 month</span><b class="{{ m.ret.m1|ftone }}">{{ sg(m.ret.m1, 1, '%') }}</b></div>
+      <div><span class="fut-mut">Stocks above 50-day average</span><b>{{ n0(m.a50) }}%</b></div>
+      <div><span class="fut-mut">Up / down on {{ v.last|fshort }}</span><b><span class="pos">{{ m.up }}</span> / <span class="neg">{{ m.down }}</span></b></div>
+      <div><span class="fut-mut">52-week highs / lows</span><b>{{ m.hi }} / {{ m.lo }}</b></div>
+    </div>
+  </div>
+
+  {# ------------------------------------------------------------------ the four phases #}
+  <div class="s2-secth"><h3 class="section-title">Where each sector is in its run</h3><span class="fut-mut">Click a sector for its layers · the number is how far it is ahead of or behind the market since the run began</span></div>
+  <div class="s2-cols">
+    {% for p in v.phases %}
+    <div class="s2-col">
+      <div class="s2-colh" title="{{ p.tip }}"><b>{{ p.name }} <i>{{ p.n }}</i></b><span class="s2-ph p-{{ p.key }}">{{ p.tag }}</span></div>
+      {% for x in p['items'] %}{% set run = x.run %}
+      <button type="button" class="s2-sc" data-s2-open="{{ x.r.key }}">
+        <span class="s2-nm"><span>{{ x.short }}</span><b class="{{ 'pos' if run.dir == 'up' else 's2-turn' if run.phase == 'turning' else 'neg' }}">{{ sg(run.off if run.phase == 'turning' else run.now, 1, '%') }}</b></span>
+        <span class="s2-l">{% if run.phase == 'turning' %}Off its low, after falling {{ '%.1f'|format(run.size|abs) }}% behind since {{ x.line.since }}.{% else %}{{ x.line.one }}{% endif %}</span>
+        {% if x.line.age is not none and run.dir == 'up' %}<span class="s2-bar" aria-hidden="true"><i style="width:{{ (x.line.age * 100)|round|int }}%"></i></span>{% endif %}
+        <span class="s2-l">{{ x.line.two }}</span>
+        {% if x.w.tone == 'hit' %}<span class="s2-l"><span class="s2-chip hit">{{ 'Exit' if run.dir == 'up' else 'Entry' }} trigger fired</span> {{ x.w.sub }}</span>{% elif run.fading %}<span class="s2-l"><span class="s2-chip thin">fading</span></span>{% endif %}
+      </button>
+      {% else %}<p class="fut-mut s2-none">None today.</p>{% endfor %}
+      {% if p.more %}<p class="fut-mut s2-none">+ {{ p.more }} more in the table below</p>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {# ------------------------------------------------------------------ all sectors, slim #}
+  <div class="fut-card">
+    <div class="fut-chead"><h3 class="section-title">All {{ v.board|length }} {{ 'industries' if v.grid == 'industry' else 'themes' if v.grid == 'theme' else 'sector indices' }}</h3><span class="fut-mut">sorted by phase · click a row for its layers · every other number is in Detailed view</span></div>
+    <div class="fut-cbody">
+      <div class="table-wrap fut-listwrap">
+        <table class="data s2-rows s2-sortable">
+          <thead><tr>
+            <th data-k="name">Sector</th><th data-k="t">Phase</th>
+            <th class="r" data-k="n" title="Sector against the Nifty 500 since the run began">Run vs market</th>
+            <th class="r" data-k="n" title="Sessions since the run began, and the length of a typical run here">Running for</th>
+            <th class="r" data-k="n" title="Distance from the run's peak (if ahead) or low (if behind), against the market">Off peak / low</th>
+            <th title="Breadth, delivery, futures and FPI: green = money coming in, red = going out">Money</th>
+            <th>Watch for</th>
+          </tr></thead>
+          <tbody>
+          {% for x in v.table %}{% set run = x.run %}
+            <tr data-s2-open="{{ x.r.key }}" tabindex="0">
+              <td data-v="{{ x.r.name }}"><b class="sec-name">{{ x.r.name }}</b></td>
+              <td data-v="{{ run.phase if run else 'z' }}">{{ ph(run) }}</td>
+              <td class="r b {{ run.now|ftone if run }}" data-v="{{ run.now if run else -999 }}">{{ sg(run.now, 1, '%') if run else '—' }}</td>
+              <td class="r" data-v="{{ run.days if run else -1 }}">{% if run %}{{ run.days }} sessions<span class="sec-sub">since {{ x.line.since }}</span>{% else %}—{% endif %}</td>
+              <td class="r" data-v="{{ run.off if run else 0 }}">{% if run %}{{ 'At ' ~ ('peak' if run.dir == 'up' else 'low') if run.at_extreme else '%.1f'|format(run.off|abs) ~ '% off ' ~ ('peak' if run.dir == 'up' else 'low') }}{% else %}—{% endif %}</td>
+              <td>{{ dots(x.t) }}</td>
+              <td class="s2-w {{ x.w.tone }}">{{ x.w.text }}{% if x.w.sub %}<span class="sec-sub">{{ x.w.sub }}</span>{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {% else %}
+  {# ------------------------------------------------------------------ detailed view: the full board #}
+  <div class="fut-filters">
+    <p class="fut-mut s2-note">{% if v.grid == 'industry' %}NSE's industries split the Nifty 500 with no overlap; each return is its members weighted by their Nifty 500 weight today.{% else %}These indices overlap (a bank is in Bank, Private Bank and Financial Services). Returns are the index's own closes.{% endif %} Each return is against the Nifty 500; the small figure under it is the sector's own return. Click a row for its layers, a heading to sort.</p>
+    <div class="fut-seg" role="tablist" aria-label="Columns">
+      <a href="#" class="{{ 'on' if v.cols == 'price' }}" data-s2-go="{{ v.q(cols='price') }}">Price and breadth</a>
+      <a href="#" class="{{ 'on' if v.cols == 'money' }}" data-s2-go="{{ v.q(cols='money') }}">Futures, FPI and valuation</a>
+    </div>
+  </div>
+  <div class="table-wrap fut-listwrap">
+    <table class="data sec-board s2-rows s2-sortable">
+      <thead>
+        <tr>
+          <th data-k="name">Sector</th>
+          <th data-k="t" title="Where the sector is in its run against the market">Phase</th>
+          {% if v.cols == 'price' %}
+          {% if v.speed == 'fut' %}
+          <th class="r" data-k="n" title="Rank on the 1-month return against the Nifty 500, among this grid">Rank</th>
+          <th class="r" data-k="n" title="Return minus the Nifty 500's, in points, 5 sessions">1 wk</th>
+          <th class="r" data-k="n" title="Return minus the Nifty 500's, in points, 21 sessions">1 mo</th>
+          <th class="r" data-k="n" title="Return minus the Nifty 500's, in points, 63 sessions">3 mo</th>
+          <th class="r" data-k="n" title="Where this month's figure sits among the sector's own 1-month figures of the past year (100 = its best)">Own yr</th>
+          {% else %}
+          <th class="r" data-k="n" title="Rank on the 6-month return against the Nifty 500">Rank</th>
+          <th class="r" data-k="n">3 mo</th><th class="r" data-k="n">6 mo</th><th class="r" data-k="n">12 mo</th>
+          {% endif %}
+          <th data-k="t" title="Level and change of the sector against the market">Rotation, {{ 'daily' if v.speed == 'fut' else 'weekly' }}</th>
+          <th title="Sector divided by the Nifty 500, last 63 sessions. Rising = beating the market">vs market, 3 mo</th>
+          <th class="r" data-k="n" title="Share of members above this average; the small figure is the change in 10 sessions">&gt; {{ '50' if v.speed == 'fut' else '200' }}-day</th>
+          <th class="r" data-k="n" title="Share of the month's move supplied by the top two stocks. Over 60% is a one- or two-stock move">Top 2</th>
+          <th class="r" data-k="n" title="The sector's share of Nifty 500 traded value over 10 sessions, against its 60-session share">Turnover</th>
+          <th class="r" data-k="n" title="Members whose delivered shares over 10 sessions are 1.5x their own earlier normal: with price up / with price down">Heavy delivery</th>
+          {% else %}
+          <th class="r" data-k="n" title="Sector against the Nifty 500 since the run began">Run vs market</th>
+          <th class="r" data-k="n" title="Fresh longs + short covering minus fresh shorts + long unwinding, 10 sessions, as % of starting open interest in rupees">Futures net flow</th>
+          <th class="r" data-k="n" title="Share of F&amp;O members with a flow score of +2 or better / -2 or worse">Score in / out</th>
+          <th class="r" data-k="n" title="NSDL: net FPI equity investment in the last reported fortnight, rupees crore">FPI fortnight</th>
+          <th class="r" data-k="n" title="Net FPI equity investment over the last six fortnights, as % of FPI assets in the sector">FPI 3 mo, % assets</th>
+          <th class="r" data-k="n" title="Price to earnings, and where it sits in the index's own last five years (100 = dearest)">P/E</th>
+          <th class="r" data-k="n" title="Price to book, and its place in five years">P/B</th>
+          <th class="r" data-k="n" title="Weeks running in the top third of this grid on 3-month return against the market">Wks top ⅓</th>
+          <th>Watch for</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+      {% for x in v.board %}{% set r = x.r %}{% set run = x.run %}
+        {% set rot = r.rot_d if v.speed == 'fut' else r.rot_w %}
+        {% set cc = r.contrib.m1 %}
+        <tr data-s2-open="{{ r.key }}" tabindex="0">
+          <td data-v="{{ r.name }}"><b class="sec-name">{{ r.name }}</b><span class="fut-mut">{{ r.n }} stocks{% if r.score %} · {{ r.score.n }} in F&amp;O{% endif %}{% if cc.leaders %} · {{ 'led by' if (cc.total or 0) >= 0 else 'pulled down by' }} {{ cc.leaders[0].symbol }}{% if cc.leaders|length > 1 %}, {{ cc.leaders[1].symbol }}{% endif %}{% endif %}</span></td>
+          <td data-v="{{ run.phase if run else 'z' }}">{{ ph(run) }}</td>
+          {% if v.cols == 'price' %}
+          {% if v.speed == 'fut' %}
+          <td class="r b" data-v="{{ r.rank.m1 or 999 }}">{{ r.rank.m1 or '—' }}</td>
+          <td class="r {{ sec_heat(r.rs.w1, 1.0) }}" data-v="{{ r.rs.w1 if r.rs.w1 is not none else -999 }}">{{ sg(r.rs.w1) }}</td>
+          <td class="r b {{ sec_heat(r.rs.m1, 1.5) }}" data-v="{{ r.rs.m1 if r.rs.m1 is not none else -999 }}">{{ sg(r.rs.m1) }}<span class="sec-sub">{{ sg(r.ret.m1, 1, '%') }}</span></td>
+          <td class="r {{ sec_heat(r.rs.m3, 3.0) }}" data-v="{{ r.rs.m3 if r.rs.m3 is not none else -999 }}">{{ sg(r.rs.m3) }}<span class="sec-sub">{{ sg(r.ret.m3, 1, '%') }}</span></td>
+          <td class="r" data-v="{{ r.rs_pct if r.rs_pct is not none else -1 }}">{{ r.rs_pct if r.rs_pct is not none else '—' }}</td>
+          {% else %}
+          <td class="r b" data-v="{{ r.rank.m6 or 999 }}">{{ r.rank.m6 or '—' }}</td>
+          <td class="r {{ sec_heat(r.rs.m3, 3.0) }}" data-v="{{ r.rs.m3 if r.rs.m3 is not none else -999 }}">{{ sg(r.rs.m3) }}</td>
+          <td class="r b {{ sec_heat(r.rs.m6, 4.0) }}" data-v="{{ r.rs.m6 if r.rs.m6 is not none else -999 }}">{{ sg(r.rs.m6) }}<span class="sec-sub">{{ sg(r.ret.m6, 1, '%') }}</span></td>
+          <td class="r {{ sec_heat(r.rs.m12, 6.0) }}" data-v="{{ r.rs.m12 if r.rs.m12 is not none else -999 }}">{{ sg(r.rs.m12) }}<span class="sec-sub">{{ sg(r.ret.m12, 1, '%') }}</span></td>
+          {% endif %}
+          <td data-v="{{ rot.quad if rot else '' }}">{{ quad(rot) }}</td>
+          <td>{{ sec_spark(r.spark)|safe }}</td>
+          {% set a = r.breadth.a50 if v.speed == 'fut' else r.breadth.a200 %}
+          <td class="r" data-v="{{ a if a is not none else -1 }}"><span class="sec-meter"><i style="width:{{ a or 0 }}%"></i></span> {{ n0(a) }}%{% if v.speed == 'fut' and r.breadth.a50_prev is not none and a is not none %}<span class="sec-sub {{ (a - r.breadth.a50_prev)|ftone }}">{{ sg(a - r.breadth.a50_prev, 0) }} in 10</span>{% endif %}</td>
+          <td class="r {{ 'sec-flag' if cc.top2 is not none and cc.top2 >= 60 and r.n > 5 }}" data-v="{{ cc.top2 if cc.top2 is not none else -1 }}">{{ n0(cc.top2) }}%</td>
+          <td class="r {{ 'pos' if r.turn.x and r.turn.x >= 1.2 }}" data-v="{{ r.turn.x or 0 }}">{{ '%.2f'|format(r.turn.x) if r.turn.x else '—' }}×<span class="sec-sub">{{ '%.1f'|format(r.turn.share) if r.turn.share is not none else '—' }}% of market</span></td>
+          <td class="r" data-v="{{ (r.deliv.up or 0) - (r.deliv.down or 0) }}"><span class="pos">{{ n0(r.deliv.up) }}%</span> / <span class="neg">{{ n0(r.deliv.down) }}%</span></td>
+          {% else %}
+          <td class="r b {{ run.now|ftone if run }}" data-v="{{ run.now if run else -999 }}">{% if run %}{{ sg(run.now, 1, '%') }}<span class="sec-sub">{{ run.days }} sessions</span>{% else %}—{% endif %}</td>
+          <td class="r" data-v="{{ r.fut.net_pct if r.fut and r.fut.net_pct is not none else -999 }}">{% if r.fut and r.fut.net_pct is not none %}<b class="{{ r.fut.net_pct|ftone }}">{{ sg(r.fut.net_pct) }}</b>{{ sec_flow_bar(r.fut)|safe }}<span class="sec-sub">fresh longs {{ '%.1f'|format(r.fut.lb_pct) }} · covering {{ '%.1f'|format(r.fut.sc_pct) }}</span>{% else %}<span class="fut-mut">—</span>{% endif %}</td>
+          <td class="r" data-v="{{ (r.score.in_ - r.score.out) if r.score else -999 }}">{% if r.score %}<span class="pos">{{ n0(r.score.in_) }}%</span> / <span class="neg">{{ n0(r.score.out) }}%</span><span class="sec-sub">median {{ sg(r.score.median, 1) }}</span>{% else %}<span class="fut-mut">—</span>{% endif %}</td>
+          <td class="r" data-v="{{ r.fpi.net if r.fpi and r.fpi.net is not none else 0 }}">{% if r.fpi %}<b class="{{ r.fpi.net|ftone }}">{{ '{:+,.0f}'.format(r.fpi.net) }}</b><span class="sec-sub">{{ r.fpi.streak|abs }} in a row {{ 'buying' if r.fpi.streak > 0 else 'selling' }}</span>{% else %}<span class="fut-mut">—</span>{% endif %}</td>
+          <td class="r" data-v="{{ r.fpi.pct6 if r.fpi and r.fpi.pct6 is not none else 0 }}">{% if r.fpi %}<span class="{{ r.fpi.pct6|ftone }}">{{ sg(r.fpi.pct6, 2, '%') }}</span>{{ sec_bars(r.fpi.last)|safe }}{% else %}<span class="fut-mut">—</span>{% endif %}</td>
+          <td class="r" data-v="{{ r.val.pe_pct if r.val and r.val.pe_pct is not none else -1 }}">{% if r.val and r.val.pe %}{{ r.val.pe }}<span class="sec-sub">{% if r.val.pe_pct is not none %}{{ r.val.pe_pct|ford }} pct of {{ r.val.years }} yrs{% else %}short history{% endif %}</span>{% else %}<span class="fut-mut">—</span>{% endif %}</td>
+          <td class="r" data-v="{{ r.val.pb_pct if r.val and r.val.pb_pct is not none else -1 }}">{% if r.val and r.val.pb %}{{ r.val.pb }}<span class="sec-sub">{% if r.val.pb_pct is not none %}{{ r.val.pb_pct|ford }} pct · {% endif %}yield {{ r.val.dy }}%</span>{% else %}<span class="fut-mut">—</span>{% endif %}</td>
+          <td class="r" data-v="{{ r.weeks_top or 0 }}">{% if r.weeks_top %}<b>{{ r.weeks_top }}</b>{% elif r.weeks_bot %}<span class="neg">{{ r.weeks_bot }} in bottom</span>{% else %}<span class="fut-mut">0</span>{% endif %}</td>
+          <td class="s2-w {{ x.w.tone }}">{{ x.w.text }}{% if x.w.sub %}<span class="sec-sub">{{ x.w.sub }}</span>{% endif %}</td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <div id="s2-detail" class="sec-detail" hx-swap="innerHTML"></div>
+
+  {# ------------------------------------------------------------------ the feed to the futures tab #}
+  <div class="fut-card">
+    <div class="fut-chead"><h3 class="section-title">For the Futures tab</h3><span class="fut-mut">stocks with a flow score of ±3 or more, placed against their sector · scores as at {{ st.score_date|fshort }}</span></div>
+    <div class="fut-cbody">
+      <div class="s2-feed">
+        {% for key, name, note, cls in [('with_', 'With the sector', 'Money in the stock and in its sector', 'pos'), ('alone', 'Standing alone', 'Money in the stock, sector not helping. Usually company news', ''), ('weak', 'Weak in a weak sector', 'Money leaving both', 'neg')] %}
+        <div>
+          <b class="{{ cls }}">{{ name }} <i>{{ v.feed[key]|length }}</i></b>
+          <span class="fut-mut">{{ note }}</span>
+          <div class="s2-tk">{% for s in v.feed[key][:14] %}<a href="/admin/futures/{{ s.symbol|urlencode }}" title="{{ s.best.name }}: rank {{ s.best.rank }} of {{ s.best.of }} · 1 month {{ sg(s.ret.m1, 1, '%') }}">{{ s.symbol }} <em class="{{ s.score|ftone }}">{{ '%+d'|format(s.score) }}</em></a>{% else %}<span class="fut-mut">None today.</span>{% endfor %}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  {# ------------------------------------------------------------------ what history says #}
+  {% if c and c.runs %}
+  <div class="s2-secth"><h3 class="section-title">What history says</h3><span class="fut-mut">{{ c.runs.sectors }} NSE sector indices against the Nifty 500 from {{ c.runs.first[:4] }} · a run ends when the sector falls {{ v.bt.th }}% from its peak against the market · recomputed {{ v.bt.computed }}</span></div>
+  <div class="s2-bt">
+    <div class="fut-card s2-btc"><span class="kpi-label">How often</span><b class="s2-big">{{ c.runs.per_sector_year }} a year</b>
+      <span class="s2-q">runs per sector, about one every {{ (12 / c.runs.per_sector_year)|round|int }} months</span>
+      <span class="s2-s">Across the market about {{ c.runs.per_month|round|int }} new runs start each month. The No. 1 sector on 3-month return changes every {{ c.lead.weeks_between|round|int }} weeks or so; a top-3 sector is still top-3 three months later {{ c.lead.stay_3m }}% of the time (chance is {{ c.lead.chance }}%).</span></div>
+    <div class="fut-card s2-btc"><span class="kpi-label">How big</span><b class="s2-big pos">{{ sg(c.runs.size50, 1, '%') }}</b>
+      <span class="s2-q">over the market in {{ c.runs.days50|int }} sessions, typically</span>
+      <span class="s2-s">A quarter of runs pass {{ sg(c.runs.size75, 0, '%') }}; one in ten passes {{ sg(c.runs.size90, 0, '%') }}. The sector itself rose {{ c.runs.own50 }}% while the market rose {{ c.runs.mkt50 }}%.</span></div>
+    <div class="fut-card s2-btc"><span class="kpi-label">How it ends</span><b class="s2-big neg">{{ sg(c.runs.back50, 1, '%') }}</b>
+      <span class="s2-q">against the market over {{ c.runs.back_days50|int }} sessions</span>
+      <span class="s2-s">In {{ c.runs.full }}% of cases all the gain is given back, and the sector itself fell in {{ c.runs.own_fell }}%. ₹1,00,000 becomes ₹{{ n0(c.runs.peak) }} at the peak, then ₹{{ n0(c.runs.after) }}.</span></div>
+    <div class="fut-card s2-btc"><span class="kpi-label">Getting in</span><span class="s2-q">Confirmation beats an early guess</span>
+      {% for r in v.card_in %}<div class="s2-vs"><span>{{ r.label }}</span><b>{{ r.rate }}%</b></div><span class="s2-bar {{ 'hi' if r.hi else 'lo' }}" aria-hidden="true"><i style="width:{{ r.rate }}%"></i></span>{% endfor %}
+      <span class="s2-s">Share that gained {{ v.bt.bar }}% more against the market before losing {{ v.bt.bar }}%.</span></div>
+    <div class="fut-card s2-btc"><span class="kpi-label">Getting out</span><span class="s2-q">Exit signals only tilt the odds</span>
+      {% for r in v.card_out %}<div class="s2-vs"><span>{{ r.label }}</span><b>{{ r.rate }}%</b></div><span class="s2-bar {{ 'out' if r.hi else 'lo' }}" aria-hidden="true"><i style="width:{{ r.rate }}%"></i></span>{% endfor %}
+      <span class="s2-s">Share that lost a further {{ v.bt.bar }}% first, counted while the sector was still ahead over three months.</span></div>
+    <div class="fut-card s2-btc"><span class="kpi-label">The money</span><span class="s2-q">{{ 'Delivery confirms, nothing warns' if c.money and c.money.entry and c.money.entry[0].helps else 'What the money readings add' }}</span>
+      {% if c.money and c.money.entry %}{% for r in c.money.entry[:1] %}<span class="s2-s"><b>{{ r.reading }}</b> changed entry success by {{ sg(r.lo, 0) }} to {{ sg(r.hi, 0) }} points across four triggers.</span>{% endfor %}
+      <span class="s2-s"><b>Breadth, turnover, futures and FPI flow</b> did not help consistently ({% for r in c.money.entry[1:] %}{{ sg(r.lo, 0) }} to {{ sg(r.hi, 0) }}{{ ', ' if not loop.last }}{% endfor %}). As warnings of an end they scored {% for r in c.money.warn %}{{ r.rate }}%{{ ', ' if not loop.last }}{% endfor %} against {{ c.money.base_out }}% on any day. From {{ c.money.since[:4] }}.</span>{% endif %}
+      {% if c.fpi and c.fpi.len50 %}<span class="s2-s"><b>FPI buying</b> lasts {{ c.fpi.len50|int }} fortnights at the median (₹{{ n0(c.fpi.cr50) }} cr). After a run of 3 or more, {{ c.fpi.leaves50_3|int }}% leaves in the next selling run; after shorter ones, most of it.</span>{% endif %}</div>
+  </div>
+  {% if c.rule and c.rule.avg1 is not none %}<p class="fut-fn" style="padding:0">One rule for every sector (in on a new 6-month high against the market, out at 8% off the peak): {{ sg(c.rule.avg1, 1) }} points over the market per trade to 2019 and {{ sg(c.rule.avg2, 1) }} since, winning {{ c.rule.win }}% of {{ c.rule.n1 + c.rule.n2 }} trades, before costs beyond 0.3%. A few very large runs pay for the rest.</p>{% endif %}
+
+  <div class="fut-card">
+    <div class="fut-chead"><h3 class="section-title">Sector playbook</h3><span class="fut-mut">a trigger is listed only if it beat the sector's any-day rate by {{ 5 }} points in both halves of its history (to 2019, from 2020) · figures are the two halves against the any-day rate</span></div>
+    <div class="fut-cbody">
+      <div class="table-wrap fut-listwrap">
+        <table class="data s2-rows s2-play s2-sortable">
+          <thead><tr><th data-k="name">Sector</th><th data-k="t">Now</th><th class="r" data-k="n">Runs a year</th><th class="r" data-k="n">Typical run</th><th class="r" data-k="n">Typical length</th><th class="r" data-k="n" title="Share of a typical run later given back">Given back</th><th>Enter when</th><th>Start leaving when</th></tr></thead>
+          <tbody>
+          {% for x in v.playbook %}{% set b = x.b %}{% set t = x.typ %}
+            <tr data-s2-open="{{ x.r.key }}" tabindex="0">
+              <td data-v="{{ x.r.name }}"><b class="sec-name">{{ x.r.name }}</b>{% if b.borrowed %}<span class="fut-mut">measured on {{ b.source }}</span>{% elif b.own %}<span class="fut-mut">its stocks, from {{ t.first[:4] if t.first }}</span>{% endif %}</td>
+              <td data-v="{{ x.run.phase if x.run else 'z' }}">{{ ph(x.run) }}</td>
+              <td class="r" data-v="{{ t.per_year or 0 }}">{{ t.per_year if t.per_year else '—' }}</td>
+              <td class="r" data-v="{{ t.size or 0 }}">{{ sg(t.size, 1, '%') }}</td>
+              <td class="r" data-v="{{ t.days or 0 }}">{{ t.days|int ~ ' sessions' if t.days else '—' }}</td>
+              <td class="r" data-v="{{ t.retrace or 0 }}">{{ t.retrace|int ~ '%' if t.retrace else '—' }}</td>
+              {% if b.why == 'short' or not b %}<td colspan="2"><span class="s2-chip">history too short{% if t.first %} (from {{ t.first[:4] }}){% endif %}</span></td>
+              {% else %}<td>{{ trig(b.entry) }}</td><td>{{ trig(b.exit) }}</td>{% endif %}
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="fut-fn">Many triggers were tried on each sector (14 for entry, 10 for exit) with 10 to 40 cases in each half, so some of what is listed is luck. The table is rebuilt every night, and a trigger can drop out.</p>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ------------------------------------------------------------------ closed until opened #}
+  <div class="s2-more">
+    <span class="kpi-label">More detail, closed until opened</span>
+    {% if v.fpi and v.fpi.by %}
+    <details class="fut-card"><summary>FPI money by sector <span class="fut-mut">NSDL, fortnight ended {{ v.fpi.period|fshort }}{% if v.fpi.published %}, published {{ v.fpi.published|fshort }}{% endif %} · {{ v.fpi.n }} fortnights stored</span></summary>
+      <div class="fut-cbody">
+        <div class="table-wrap fut-listwrap">
+          <table class="data sec-fpi s2-sortable">
+            <thead><tr><th data-k="name">Sector</th><th class="r" data-k="n">Last fortnight</th><th class="r" data-k="n">% of FPI assets</th><th class="r" data-k="n">In a row</th><th>Last 8 fortnights</th><th class="r" data-k="n">Six fortnights</th><th class="r" data-k="n">% of assets</th><th class="r" data-k="n">FPI assets</th><th class="r" data-k="n">Share of FPI book</th></tr></thead>
+            <tbody>
+            {% for k, p in v.fpi.by.items()|sort(attribute='1.net', reverse=True) if 'total' not in k and p.auc %}
+              <tr><td data-v="{{ p.sector }}"><b>{{ p.sector }}</b></td>
+                <td class="r b {{ p.net|ftone }}" data-v="{{ p.net or 0 }}">{{ '{:+,.0f}'.format(p.net or 0) }}</td>
+                <td class="r {{ p.pct|ftone }}" data-v="{{ p.pct or 0 }}">{{ sg(p.pct, 2, '%') }}</td>
+                <td class="r" data-v="{{ p.streak }}">{{ p.streak|abs }} {{ 'buying' if p.streak > 0 else 'selling' if p.streak < 0 else '' }}</td>
+                <td>{{ sec_bars(p.last)|safe }}</td>
+                <td class="r {{ p.net6|ftone }}" data-v="{{ p.net6 or 0 }}">{{ '{:+,.0f}'.format(p.net6 or 0) }}</td>
+                <td class="r {{ p.pct6|ftone }}" data-v="{{ p.pct6 or 0 }}">{{ sg(p.pct6, 2, '%') }}</td>
+                <td class="r" data-v="{{ p.auc or 0 }}">{{ n0(p.auc) }}</td>
+                <td class="r" data-v="{{ p.share or 0 }}">{{ p.share }}%</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="fut-fn">Equity only, rupees crore. The file comes 3 to 6 days after each fortnight ends, so it is up to about 5 weeks old just before the next one. It includes IPO and QIP buying, so one large issue can look like a sector inflow.</p>
+      </div>
+    </details>
+    {% endif %}
+    <details class="fut-card"><summary>Rotation charts <span class="fut-mut">daily and weekly speed, every sector of this grid on one chart</span></summary>
+      <div class="fut-cbody">
+        <div class="fut-grid2">
+          <div><span class="kpi-label">Daily speed · trail of 12 sessions</span>{{ v.rot_d|safe }}</div>
+          <div><span class="kpi-label">Weekly speed · trail of 6 weeks</span>{{ v.rot_w|safe }}</div>
+        </div>
+        <p class="fut-fn">A sector usually travels clockwise: Improving, Leading, Weakening, Lagging. Right of centre it has been beating the market; above centre it is gaining on it. This is a picture of the return ranks, not a second signal.</p>
+      </div>
+    </details>
+    {% if v.tests %}
+    <details class="fut-card"><summary>Earlier tests: which sector readings forecast returns <span class="fut-mut">16 tests, run {{ v.tests.run_at }} · a one-off study, not part of the nightly job</span></summary>
+      <div class="fut-cbody">
+        <div class="table-wrap fut-listwrap">
+          <table class="data sec-tests">
+            <thead><tr><th>Test</th><th>Data</th><th class="r">Top group, next period</th><th class="r">Bottom group</th><th class="r">Spread</th><th class="r">Periods top beat bottom</th><th>Reading</th></tr></thead>
+            <tbody>{% for t in v.tests.rows %}
+              <tr><td><b>{{ t.name }}</b></td><td class="fut-mut">{{ t.data }}</td><td class="r">{{ sg(t.top, 2, '%') }}</td><td class="r">{{ sg(t.bottom, 2, '%') }}</td>
+                <td class="r b {{ t.spread|ftone }}">{{ sg(t.spread, 2) }}</td><td class="r">{{ n0(t.hit) }}% of {{ t.n }}</td><td>{{ t.reading }}</td></tr>
+            {% endfor %}</tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+    {% endif %}
+    {% if v.pf %}{% set pf = v.pf %}
+    <details class="fut-card s2-pf"><summary>Your portfolio by sector <span class="fut-mut"><b class="pos">{{ '%.0f'|format(pf.ahead) }}%</b> in sectors ahead · <b class="neg">{{ '%.0f'|format(pf.behind) }}%</b> falling behind{% if pf.exits %} · <b class="s2-w hit">exit trigger fired in {{ pf.exits|length }}</b>{% endif %} · {{ pf.n_stock }} stocks, {{ pf.n - pf.n_stock }} funds · ₹{{ n0(pf.total) }}</span></summary>
+      <div class="fut-cbody">
+        <p class="fut-mut s2-sub">Largest sector: {{ pf.top.name }}, {{ '%.0f'|format(pf.top.share) }}% of your money{% if pf.top.mkt is not none %} against {{ '%.0f'|format(pf.top.mkt) }}% of the Nifty 500{% endif %}.
+          {% if pf.exits %}<b class="s2-w hit">Exit trigger fired in {{ pf.exits|map(attribute='name')|join(', ') }} ({{ '%.0f'|format(pf.exits|sum(attribute='share')) }}% of your money).</b>{% endif %}
+          {% if pf.fading %}Fading: {{ pf.fading|map(attribute='name')|join(', ') }} ({{ '%.0f'|format(pf.fading|sum(attribute='share')) }}%).{% endif %}
+          {% if not pf.exits and not pf.fading %}No sector you hold has hit its exit trigger or is fading.{% endif %}</p>
+        <div class="s2-mix" role="img" aria-label="Share of your money by sector phase">{% for x in pf.mix %}<i class="p-{{ x.key }}" style="flex-grow:{{ '%.2f'|format(x.share) }}" title="{{ x.name }}: {{ '%.1f'|format(x.share) }}%">{% if x.share >= 12 %}<span>{{ x.name }} {{ '%.0f'|format(x.share) }}%</span>{% endif %}</i>{% endfor %}</div>
+        <div class="s2-pfl">
+          <div class="s2-pfr s2-pfh"><span>Sector · click for its stocks</span><span>Phase</span><span class="r">Your share</span><span class="r">Nifty 500 share</span><span class="r">Run vs market</span><span class="r">Off peak / low</span><span>Watch for</span><span class="r">Your gain</span><span class="r">Stocks</span></div>
+          {% for g in pf.sectors %}{% set run = g.run %}
+          <details class="s2-pfs">
+            <summary class="s2-pfr">
+              <span><b class="sec-name">{{ g.name }}</b></span>
+              <span>{% if g.fund %}<span class="fut-mut">not a sector</span>{% else %}{{ ph(run) }}{% endif %}</span>
+              <span class="r"><b>{{ '%.1f'|format(g.share) }}%</b><span class="sec-sub">₹{{ n0(g.value) }}</span></span>
+              <span class="r">{% if g.mkt is not none %}{{ '%.1f'|format(g.mkt) }}%<span class="sec-sub">you {{ sg(g.tilt, 0) }} pts</span>{% else %}—{% endif %}</span>
+              <span class="r"><b class="{{ run.now|ftone if run }}">{{ sg(run.now, 1, '%') if run else '—' }}</b></span>
+              <span class="r">{% if run %}{{ 'At ' ~ ('peak' if run.dir == 'up' else 'low') if run.at_extreme else '%.1f'|format(run.off|abs) ~ '% off ' ~ ('peak' if run.dir == 'up' else 'low') }}{% else %}—{% endif %}</span>
+              <span class="s2-w {{ g.x.w.tone if g.x else 'off' }}">{% if g.x %}{{ g.x.w.text }}{% if g.x.w.sub %}<span class="sec-sub">{{ g.x.w.sub }}</span>{% endif %}{% else %}—{% endif %}</span>
+              <span class="r {{ g.pl|ftone if g.pl is not none }}">{% if g.pl is not none %}{{ '{:+,.0f}'.format(g.pl) }}{% else %}—{% endif %}</span>
+              <span class="r">{{ g.stocks|length }}</span>
+            </summary>
+            <div class="table-wrap fut-listwrap">
+              <table class="data s2-rows s2-sortable s2-hold">
+                <thead><tr>
+                <th data-k="name">Stock</th>
+                <th data-k="n" title="The stock's own trend (50 and 200-day averages, 1-month return against its sector) beside its sector's phase">Strength flag</th>
+                <th class="r" data-k="n">Share</th><th class="r" data-k="n" title="Gain on the cost the broker reports">Your gain</th>
+                <th class="r" data-k="n">1 month</th><th class="r" data-k="n">3 months</th><th class="r" data-k="n">1 year</th>
+                <th class="r" data-k="n" title="The stock's 1-month return less its sector's">vs sector, 1m</th>
+                <th class="r" data-k="n" title="Close against its 50-day simple average">vs 50-day</th><th class="r" data-k="n" title="Close against its 100-day simple average">vs 100-day</th><th class="r" data-k="n" title="Close against its 200-day simple average">vs 200-day</th>
+                <th class="r" data-k="n" title="Price to earnings, with its 3-year low and high">P/E</th>
+                <th class="r" data-k="n" title="Return on capital employed: latest against the average of the last three financial years">ROCE</th>
+                <th class="r" data-k="n" title="Sales growth on the same quarter a year before: latest quarter against the average of the four quarters before it">Sales growth</th>
+                <th class="r" data-k="n" title="Futures tracker money-flow score, F&O stocks only">Flow</th>
+              </tr></thead>
+                <tbody>
+                {% for r in g.stocks %}{% set f = r.f %}
+                <tr>
+                  <td data-v="{{ r.symbol }}"><b>{{ r.symbol }}</b><span class="sec-sub">{{ r.name }}{% if r.brokers %} · {{ r.brokers|join(' + ') }}{% endif %}</span></td>
+                  <td data-v="{{ r.read.rank }}"><span class="s2-flag {{ r.read.tone }}">{{ r.read.text }}</span></td>
+                  <td class="r" data-v="{{ r.share }}">{{ '%.1f'|format(r.share) }}%<span class="sec-sub">₹{{ n0(r.value) }}</span></td>
+                  <td class="r {{ r.pl|ftone if r.pl is not none }}" data-v="{{ r.pl_pct if r.pl_pct is not none else -999 }}">{{ sg(r.pl_pct, 1, '%') }}{% if r.pl is not none %}<span class="sec-sub">{{ '{:+,.0f}'.format(r.pl) }}</span>{% endif %}</td>
+                  {% for k in ['m1', 'm3', 'y1'] %}<td class="r {{ f[k]|ftone if f[k] is defined and f[k] is not none }}" data-v="{{ f[k] if f[k] is defined and f[k] is not none else -999 }}">{{ sg(f[k], 1, '%') }}</td>{% endfor %}
+                  <td class="r {{ r.vs_sec|ftone if r.vs_sec is not none }}" data-v="{{ r.vs_sec if r.vs_sec is not none else -999 }}">{{ sg(r.vs_sec, 1) }}</td>
+                  {% for k in ['d50', 'd100', 'd200'] %}<td class="r {{ f[k]|ftone if f[k] is defined and f[k] is not none }}" data-v="{{ f[k] if f[k] is defined and f[k] is not none else -999 }}">{{ sg(f[k], 1, '%') }}</td>{% endfor %}
+                  <td class="r" data-v="{{ f.pe or -1 }}">{% if f.pe %}{{ '%.1f'|format(f.pe) }}{% if f.pe_low and f.pe_high %}<span class="sec-sub">{{ '%.0f'|format(f.pe_low) }} to {{ '%.0f'|format(f.pe_high) }}</span>{% endif %}{% else %}—{% endif %}</td>
+                  <td class="r" data-v="{{ f.roce if f.roce is defined and f.roce is not none else -999 }}">{% if f.roce is defined and f.roce is not none %}<b class="{{ (f.roce - f.roce_avg)|ftone if f.roce_avg is defined }}">{{ '%.0f'|format(f.roce) }}%</b>{% else %}—{% endif %}{% if f.roce_avg is defined %}<span class="sec-sub">avg {{ '%.0f'|format(f.roce_avg) }}% · {{ f.roce_n }} yrs</span>{% endif %}</td>
+                  <td class="r" data-v="{{ f.sales_q if f.sales_q is defined else -999 }}">{% if f.sales_q is defined %}<b class="{{ (f.sales_q - f.sales_avg)|ftone if f.sales_avg is not none }}">{{ sg(f.sales_q, 0, '%') }}</b>{% if f.sales_avg is not none %}<span class="sec-sub">avg {{ sg(f.sales_avg, 0, '%') }}</span>{% endif %}{% else %}—{% endif %}</td>
+                  <td class="r b {{ r.score|ftone if r.score is not none }}" data-v="{{ r.score if r.score is not none else -99 }}">{{ sg(r.score, 0) if r.score is not none else '—' }}</td>
+                </tr>
+              {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% if g.key %}<p class="s2-pfgo"><a href="#" data-s2-open="{{ g.key }}">Open the {{ g.name }} sector layers (run, money, history, all its stocks)</a></p>{% endif %}
+          </details>
+          {% endfor %}
+        </div>
+        <p class="fut-mut s2-note">Strength flag: a stock is strong when it is above its 50 and 200-day averages and its 1-month return is at least its sector's, weak when it is below both averages, otherwise mixed. Averages are simple daily averages. ROCE and sales figures colour green when the latest is above its own average, red when below.</p>
+        <p class="fut-mut s2-note">{{ pf.n_stock }} stocks and {{ pf.n - pf.n_stock }} funds at closes of {{ pf.px_date|fshort }}{% if pf.pl_pct is not none %}, <span class="{{ pf.pl|ftone }}">{{ sg(pf.pl_pct, 1, '%') }}</span> on the cost the brokers report{% endif %}.
+          {% if pf.src.kind == 'brokers' %}Holdings as read on {{ pf.src.asof|fshort }}: {{ pf.src.sources }}. Quantities change only when the holdings are read again; prices, phases and triggers move with the nightly pull. {{ pf.src.note }}{% else %}Read from your tracked positions.{% endif %}
+          A sector's phase describes the sector, not your stocks in it.{% if pf.outside %} Outside the Nifty 500, so placed by the app's own sector label: {{ pf.outside|join(', ') }}.{% endif %}{% if pf.skipped %} Left out for want of a price: {{ pf.skipped|join(', ') }}.{% endif %}</p>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+  {{ disclaimer() }}
+  {% endif %}
+</section>
+</div>
+<script src="/static/js/sectors2.js?v={{ asset_version('js/sectors2.js') }}"></script>

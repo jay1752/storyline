@@ -67,8 +67,8 @@ from app import futures as _futures
 
 if _futures.enabled():   # local-only job: NSE's files for the futures tracker land about 7 pm IST
     JOBS["futures_daily"] = {
-        "label": "Futures tracker pull", "source": "futures_tracker", "hm": 19 * 60 + 30, "days": (0, 1, 2, 3, 4),
-        "desc": "Local only. Downloads the day's NSE cash and F&O files, participant positions, ban list and position limits, FII/DII cash flows, filings and deals for the Futures tracker tab. Needs this Mac awake after about 19:00 IST; catches up over missed days by itself.",
+        "label": "Futures tracker pull", "source": "futures_tracker", "hm": 19 * 60 + 30, "days": (0, 1, 2, 3, 4), "catch_up": True,
+        "desc": "Local only. Downloads the day's NSE cash and F&O files, participant positions, ban list and position limits, FII/DII cash flows, filings and deals for the Futures tracker tab. If this Mac was asleep or the app was stopped at the set time, the pull runs within a few minutes of the app being up again, even the next morning or at the weekend, and fills every missed day.",
     }
 
 
@@ -138,6 +138,18 @@ def _due(key: str, now: datetime | None = None) -> bool:
     return cfg["enabled"] and now.weekday() in cfg["days"] and now.hour * 60 + now.minute >= cfg["hm"]
 
 
+def _last_slot(cfg: dict, now: datetime) -> datetime | None:
+    """The most recent scheduled start at or before `now` (IST), looking back a week."""
+    for back in range(0, 8):
+        day = now - timedelta(days=back)
+        if day.weekday() not in cfg["days"]:
+            continue
+        at = day.replace(hour=cfg["hm"] // 60, minute=cfg["hm"] % 60, second=0, microsecond=0)
+        if at <= now:
+            return at
+    return None
+
+
 def next_run_text(key: str, last_success_utc: str | None = None) -> str:
     """Human 'next run' for the admin table, IST."""
     cfg, now = job_config(key), datetime.now(IST)
@@ -152,6 +164,10 @@ def next_run_text(key: str, last_success_utc: str | None = None) -> str:
             return "—"
         nxt = nxt + timedelta(minutes=cfg["every"])
         return "due now — starts within 5 minutes" if nxt <= datetime.now(timezone.utc) else nxt.astimezone(IST).strftime("%H:%M") + " IST"
+    if JOBS[key].get("catch_up"):   # a missed run is still owed until one succeeds after the last scheduled start
+        slot = _last_slot(cfg, now)
+        if slot and last_success_utc and last_success_utc < slot.astimezone(timezone.utc).isoformat():
+            return "due now (catching up a missed run) — starts within 5 minutes"
     if now.weekday() in cfg["days"] and now.hour * 60 + now.minute >= cfg["hm"]:
         start = now.replace(hour=cfg["hm"] // 60, minute=cfg["hm"] % 60, second=0, microsecond=0).astimezone(timezone.utc).isoformat()
         if not last_success_utc or last_success_utc < start:
@@ -306,10 +322,17 @@ def _tick_prices() -> None:
     for key in ("daily_prices_in", "daily_prices_us", "daily_prices_us_held", "results_calendar", "results_refresh", "futures_daily"):
         if key not in JOBS:   # futures_daily exists only on a machine that enabled the futures tracker
             continue
-        if not _due(key, now):
-            continue
         cfg = job_config(key)
-        due_since = now.replace(hour=cfg["hm"] // 60, minute=cfg["hm"] % 60, second=0, microsecond=0).astimezone(timezone.utc).isoformat()
+        if JOBS[key].get("catch_up"):
+            # Owed since its last scheduled start, whatever the time or weekday now: a Mac asleep at 19:30 runs it on waking, next morning included.
+            slot = _last_slot(cfg, now) if cfg["enabled"] else None
+            if slot is None:
+                continue
+            due_since = slot.astimezone(timezone.utc).isoformat()
+        else:
+            if not _due(key, now):
+                continue
+            due_since = now.replace(hour=cfg["hm"] // 60, minute=cfg["hm"] % 60, second=0, microsecond=0).astimezone(timezone.utc).isoformat()
         with get_market_conn() as m:
             last = m.execute("SELECT started_at, status, error_message FROM ingestion_runs WHERE source_name = ? ORDER BY id DESC LIMIT 1", (JOBS[key]["source"],)).fetchone()
         if last:

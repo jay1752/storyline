@@ -45,8 +45,37 @@
         <b class="kpi-value">{{ '{:,.0f}'.format(o.nifty.close) }}</b>
         <span class="fut-ks {{ o.nifty.chg|ftone }}">{{ o.nifty.chg|fsg(2) }}% on {{ v.status.last_label }}</span>
         <span class="fut-kd">{% if o.nifty.dma200 %}200-DMA is {{ '{:,.0f}'.format(o.nifty.dma200) }}, so Nifty is {{ 'above' if o.nifty.rel >= 0 else 'below' }} it ({{ o.nifty.rel|fsg(1) }}%). Half size while the weekly close is below it.{% else %}Not enough history for a 200-day average.{% endif %}</span>
-        {% if o.vix %}<span class="fut-ctx">India VIX {{ '%.2f'|format(o.vix.value) }}{% if o.vix.ctx %}: {{ o.vix.ctx }}{% endif %}</span>{% endif %}
       {% else %}<b class="kpi-value">—</b>{% endif %}
+    </div>
+    {% set w = o.world %}
+    <div class="kpi fut-tile">
+      <span class="kpi-label">India VIX (expected swings)</span>
+      {% if w.vix %}
+        <b class="kpi-value">{{ '%.2f'|format(w.vix.value) }}</b>
+        <span class="fut-ks {{ (0 - w.vix.chg1)|ftone if w.vix.chg1 is not none }}">{{ w.vix.chg1|fsg(2) }} on {{ w.vix.date|fshort }}{% if w.vix.chg10 is not none %}; {{ w.vix.chg10|fsg(2) }} in 10 sessions{% endif %}</span>
+        <span class="fut-kd">A rising VIX means traders are paying up for protection: bigger daily moves, so stops are hit more easily. A low, falling VIX goes with calm markets.</span>
+        <span class="fut-ctx">Range of the last {{ w.vix.n }} sessions {{ '%.1f'|format(w.vix.lo) }} to {{ '%.1f'|format(w.vix.hi) }}{% if w.vix.ctx %}; {{ w.vix.ctx }}{% endif %}</span>
+      {% else %}<b class="kpi-value">—</b>{% endif %}
+    </div>
+    <div class="kpi fut-tile">
+      <span class="kpi-label">US bond yields</span>
+      {% if w.us10y %}
+        <b class="kpi-value">{{ '%.2f'|format(w.us10y.value) }}%</b>
+        <span class="fut-ks {{ (0 - w.us10y.chg10)|ftone if w.us10y.chg10 is not none }}">10-year, {{ w.us10y.date|fshort }}: {{ (w.us10y.chg1 * 100)|fsg(0) if w.us10y.chg1 is not none else '—' }} bp on the day{% if w.us10y.chg10 is not none %}, {{ (w.us10y.chg10 * 100)|fsg(0) }} bp in 10 sessions{% endif %}</span>
+        {% if w.us5y %}<span class="fut-ks {{ (0 - w.us5y.chg10)|ftone if w.us5y.chg10 is not none }}">5-year {{ '%.2f'|format(w.us5y.value) }}%: {{ (w.us5y.chg1 * 100)|fsg(0) if w.us5y.chg1 is not none else '—' }} bp on the day{% if w.us5y.chg10 is not none %}, {{ (w.us5y.chg10 * 100)|fsg(0) }} bp in 10 sessions{% endif %}</span>{% endif %}
+        <span class="fut-kd">Rising US yields pull foreign money towards US bonds and out of markets like India; falling yields help FII buying. 100 bp is 1 percentage point.</span>
+        <span class="fut-ctx">10-year range this year {{ '%.2f'|format(w.us10y.lo) }}% to {{ '%.2f'|format(w.us10y.hi) }}%{% if w.us10y.rank is not none %}; higher than {{ w.us10y.rank }}% of the year's closes{% endif %}</span>
+      {% else %}<b class="kpi-value">—</b><span class="fut-kd">US yields come from Yahoo Finance at each pull.</span>{% endif %}
+    </div>
+    <div class="kpi fut-tile">
+      <span class="kpi-label">Crude oil</span>
+      {% if w.brent %}
+        <b class="kpi-value">${{ '%.2f'|format(w.brent.value) }}</b>
+        <span class="fut-ks {{ (0 - w.brent.chg10)|ftone if w.brent.chg10 is not none }}">Brent, {{ w.brent.date|fshort }}: {{ w.brent.chg1|fsg(2) if w.brent.chg1 is not none else '—' }} on the day{% if w.brent.pct10 is not none %}, {{ w.brent.pct10|fsg(1) }}% in 10 sessions{% endif %}</span>
+        {% if w.wti %}<span class="fut-ks {{ (0 - w.wti.chg10)|ftone if w.wti.chg10 is not none }}">WTI ${{ '%.2f'|format(w.wti.value) }}{% if w.wti.pct10 is not none %}: {{ w.wti.pct10|fsg(1) }}% in 10 sessions{% endif %}</span>{% endif %}
+        <span class="fut-kd">India imports most of its oil. Dearer crude raises the import bill and inflation and weakens the rupee, which tends to keep FIIs selling; cheaper crude does the opposite.</span>
+        <span class="fut-ctx">Brent range this year ${{ '%.0f'|format(w.brent.lo) }} to ${{ '%.0f'|format(w.brent.hi) }}{% if w.brent.rank is not none %}; higher than {{ w.brent.rank }}% of the year's closes{% endif %}</span>
+      {% else %}<b class="kpi-value">—</b><span class="fut-kd">Oil prices come from Yahoo Finance at each pull.</span>{% endif %}
     </div>
     <div class="kpi fut-tile">
       <span class="kpi-label">FII cash buying{% if o.flows %} since {{ o.flows.first|fshort }}, {{ o.flows.n }} sessions{% endif %}</span>
@@ -96,9 +125,10 @@
       <input type="hidden" name="scope" value="{{ v.scope }}">
       <input class="form-input" type="search" name="q" value="{{ v.q }}" placeholder="Search symbol or name" aria-label="Search symbol or name">
       <select class="form-input" name="sort" aria-label="Sort" hx-get="/admin/tab/futures" hx-target="#admin-tab" hx-swap="innerHTML" hx-include="closest form">
-        <option value="score" {{ 'selected' if v.sort == 'score' }}>Sort: money-flow score</option>
-        <option value="fresh" {{ 'selected' if v.sort == 'fresh' }}>Sort: newest at +4 or +5</option>
         <option value="score5" {{ 'selected' if v.sort == 'score5' }}>Sort: 5-session score</option>
+        <option value="score" {{ 'selected' if v.sort == 'score' }}>Sort: 10-session score</option>
+        <option value="score3" {{ 'selected' if v.sort == 'score3' }}>Sort: 3-session score</option>
+        <option value="fresh" {{ 'selected' if v.sort == 'fresh' }}>Sort: newest at +4 or +5 (10 sessions)</option>
         <option value="buying" {{ 'selected' if v.sort == 'buying' }}>Sort: buying with volume</option>
         <option value="return" {{ 'selected' if v.sort == 'return' }}>Sort: 2-week return</option>
         <option value="results" {{ 'selected' if v.sort == 'results' }}>Sort: results date</option>
@@ -134,7 +164,7 @@
   </section>
   {% endif %}
 
-  {% include "_futures_backtests.html" %}
+  <p class="section-note fut-btlink">The back-test reference (stops, entries, the flow-score set-up) is on its own tab: <a href="/admin?tab=backtests">Futures back-tests</a>.</p>
 
   <div class="fut-legend">
     <span>Last 10 sessions, oldest on the left. Five strips, top to bottom: price move (green up, red down); cash volume vs normal; delivered shares vs normal (green on up days, red on down days); fresh futures OI day type; futures volume vs normal. Darker is more.</span>
@@ -158,6 +188,7 @@
             <a class="fut-sym" href="/admin/futures/{{ r.symbol }}">{{ r.symbol }}</a>
             <span class="fut-sn">{{ r.name }}</span>
             <span class="fut-mut">lot {{ r.lot }}{% if r.results %} · results {{ r.results|fshort }}{% endif %}{% if r.banned %} · <b class="neg">F&amp;O ban</b>{% endif %}{% if r.fno_since %} · new to F&amp;O{% endif %}</span>
+            {% if r.leaving %}<span class="badge fut-leaving" title="No contract beyond {{ r.leaving|fshort }} is listed while other stocks have later months: NSE is taking this stock out of F&amp;O. Holders must close by then, so the flow score is counting close-outs (short covering), not new buying, and there is no later future to trade.">leaving F&amp;O · last contract {{ r.leaving|fshort }}</span>{% endif %}
           </td>
           <td class="r">
             <span class="fut-px">{{ r.close|fnum(2) }}</span>
@@ -193,9 +224,10 @@
             {{ strip(r.strips.fvol, 'Futures volume against normal, oldest first') }}
           </td>
           <td>
-            {% if r.score is not none %}<span class="fut-score {{ r.money }}">{{ '%+d'|format(r.score) if r.score else '0' }}</span>{{ pips(r.parts) }}
-            {% if r.score5 is not none %}<span class="fut-s5{{ ' up' if r.score5 >= 3 }}{{ ' down' if r.score5 <= -3 }}" title="The same five checks on the last 5 sessions only (fixed rules, no named deals). Higher than the main score: new buying. Lower: it is fading.">5 sessions {{ '%+d'|format(r.score5) if r.score5 else '0' }}</span>{% endif %}
-            {% if r.fresh_label %}<span class="fut-day{{ ' new' if (r.fresh.day5 if r.score >= 5 else r.fresh.day4) <= 2 }}" title="Sessions running with the money-flow score at this level, counted at each session's close{% if r.fresh_since %}; since {{ r.fresh_since }}{% endif %}{% if r.fresh.capped %}. The count starts at the first session the score was recorded, so it may be longer{% endif %}">{{ r.fresh_label }}{% if r.fresh.capped %}+{% endif %}</span>{% endif %}
+            {% if r.score is not none %}{% if r.score5 is not none %}<span class="fut-score {{ 'in' if r.score5 >= 3 else 'out' if r.score5 <= -3 else 'mixed' }}" title="The main score, and the list's default order: the five checks on the last 5 sessions (fixed rules, no named deals)">{{ '%+d'|format(r.score5) if r.score5 else '0' }}</span>{% else %}<span class="fut-score mixed" title="The 5-session score needs more sessions">–</span>{% endif %}
+            <span class="fut-s5{{ ' up' if r.score >= 3 }}{{ ' down' if r.score <= -3 }}" title="The six checks on the last 10 sessions, judged against the stock's own year. Lower than the 5-session score: the buying is new. Higher: it is fading.">10 sessions {{ '%+d'|format(r.score) if r.score else '0' }}</span>{{ pips(r.parts) }}
+            {% if r.score3 is not none %}<span class="fut-s5{{ ' up' if r.score3 >= 3 }}{{ ' down' if r.score3 <= -3 }}" title="The same five checks on the last 3 sessions only. Not back-tested: read it as a hint of the newest direction, nothing more.">3 sessions {{ '%+d'|format(r.score3) if r.score3 else '0' }}</span>{% endif %}
+            {% if r.fresh_label %}<span class="fut-day{{ ' new' if (r.fresh.day5 if r.score >= 5 else r.fresh.day4) <= 2 }}" title="Sessions running with the 10-session score at this level, counted at each session's close{% if r.fresh_since %}; since {{ r.fresh_since }}{% endif %}{% if r.fresh.capped %}. The count starts at the first session the score was recorded, so it may be longer{% endif %}">{{ r.fresh_label }}{% if r.fresh.capped %}+{% endif %}</span>{% endif %}
             <span class="fut-mut fut-nw">{% if r.ret is not none %}{{ r.ret|fsg(1) }}% in 2 wk{% endif %}</span>
             {% if r.score_old is not none and r.score_old != r.score %}<span class="fut-mut fut-nw" title="The old fixed thresholds on the 20-session baseline">old rule {{ '%+d'|format(r.score_old) if r.score_old else '0' }}</span>{% endif %}
             {% if r.year_pct is not none %}<span class="fut-mut fut-nw" title="Delivered shares of the last 10 sessions against this stock's 10-day averages over the past year">delivery {{ r.year_pct|ford }} pct of its year</span>{% endif %}

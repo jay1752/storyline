@@ -12,7 +12,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
 from app.db import get_market_conn
-from app.futures import derive, history, plan as planmod, pull, store, views
+from app.futures import derive, history, plan as planmod, pull, sector2_views, sector_views, store, views
 from app.templates_config import templates
 
 router = APIRouter()
@@ -30,6 +30,7 @@ templates.env.filters["fshort"] = lambda iso: derive.d_short(iso) if iso else "â
 templates.env.filters["ftone"] = lambda x: "" if x is None or x == 0 else ("pos" if x > 0 else "neg")
 templates.env.filters["fname"] = lambda c: derive.CLS_NAME.get(c or "", "")
 templates.env.filters["ford"] = lambda p: history.ordinal(p) if p is not None else "â€”"
+templates.env.globals.update(sec_heat=sector_views.heat, sec_spark=sector_views.spark, sec_flow_bar=sector_views.flow_bar, sec_bars=sector_views.bars)
 templates.env.globals["fut_status_label"] = lambda key: planmod.STATUSES.get(key or "none", planmod.STATUSES["none"])
 
 
@@ -46,10 +47,33 @@ def _back(symbol: str, tab: str = "plan", anchor: str = "") -> RedirectResponse:
 
 # ------------------------------------------------------------------------------------------------------------------------ pages
 @router.get("/admin/tab/futures", response_class=HTMLResponse)
-def tab(request: Request, scope: str = "buy", q: str = Query("", max_length=40), sort: str = "score"):
+def tab(request: Request, scope: str = "buy", q: str = Query("", max_length=40), sort: str = "score5"):
     with store.connect() as conn:
         v = views.list_page(conn, scope, q, sort)
     return templates.TemplateResponse("_admin_tab_futures.html", {"request": request, "v": v})
+
+
+@router.get("/admin/tab/sectors2", response_class=HTMLResponse)
+def tab_sectors2(request: Request, grid: str = "industry", speed: str = "fut", view: str = "simple", cols: str = "price"):
+    """Sector rotation: where each sector is in its run, the money behind it and the back-tests (app/futures/sector2_views.py, sector_bt.py)."""
+    with store.connect() as conn:
+        v = sector2_views.page(conn, grid, speed, view, cols, getattr(request.state, "user_id", None))
+    return templates.TemplateResponse("_admin_tab_sectors2.html", {"request": request, "v": v})
+
+
+@router.get("/admin/sectors2/{key}", response_class=HTMLResponse)
+def sector2_detail(request: Request, key: str):
+    with store.connect() as conn:
+        d = sector2_views.detail(conn, key)
+    if not d:
+        raise HTTPException(status_code=404, detail="No such sector")
+    return templates.TemplateResponse("_sector2_detail.html", {"request": request, "d": d})
+
+
+@router.get("/admin/tab/backtests", response_class=HTMLResponse)
+def tab_backtests(request: Request):
+    """The back-test reference cards: fixed figures in the template, no database read."""
+    return templates.TemplateResponse("_admin_tab_backtests.html", {"request": request})
 
 
 # ------------------------------------------------------------------------------------------------------------------------ the pull

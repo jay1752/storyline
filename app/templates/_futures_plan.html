@@ -136,6 +136,7 @@
         {% if p.window_flow %}<li><b>Window flow:</b> {{ p.window_flow }}. Futures volume ran {{ S.futvol_ratio|fnum(2) }}× the {{ D.base.n }} sessions before.</li>{% endif %}
         {% if p.rolls %}<li><b>Rollover:</b> {% for n, exp, r in p.rolls %}{{ '%.1f'|format(r) }}% at the {{ exp|fshort }} expiry{{ ', ' if not loop.last }}{% endfor %} (the share of open interest already in later months at the expiry-day close).</li>{% endif %}
         <li><b>Limits:</b> position limit (MWPL) {{ (p.gates_raw.mwpl|fnum(1) ~ '%') if p.gates_raw.mwpl is not none else 'not stored yet' }}; ban risk starts near 90%. {{ 'In the ban.' if p.gates_raw.banned else ('Not on the ban list.' if p.gates_raw.ban_known else '') }}</li>
+        {% if p.gates_raw.leaving %}<li><b class="neg">Leaving F&amp;O:</b> no contract beyond {{ p.gates_raw.last_expiry|fshort }} is listed, so there is no later future to trade and the recent flow is holders closing out.</li>{% endif %}
         <li><b>Open interest:</b> {{ '{:,.0f}'.format(D.oi_all[-1]) }} lots at the {{ p.last|fshort }} close{% if S.oi_chg_pct is not none %}, {{ S.oi_chg_pct|fsg(1) }}% over {{ S.window }} sessions ({{ '{:,.0f}'.format(S.oi_start) }} at the start){% endif %}.</li>
       </ul>
     </div>
