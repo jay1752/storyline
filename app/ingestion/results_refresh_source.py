@@ -139,6 +139,19 @@ def _quarter_source(conn, sym: str, qend: str) -> str | None:
     return row[0] if row else None
 
 
+def _from_nse_filing(conn, sym: str, qend: str) -> bool:
+    """For a stock IndianAPI does not cover (tickers with & or -, or a failed identity check): the quarter from the company's own filing at NSE
+    (nse_integrated_source.py). It only adds quarters the stock does not have, never touching a stored row. True when `qend` is now stored."""
+    if _quarter_source(conn, sym, qend):
+        return True
+    try:
+        from app.ingestion.nse_integrated_source import NseIntegratedSource
+        NseIntegratedSource().ingest_quarterly(conn, symbol=sym)
+    except Exception:  # noqa: BLE001 - not listed at NSE, or NSE unreachable: stays not covered
+        conn.rollback()
+    return _quarter_source(conn, sym, qend) is not None
+
+
 class ResultsRefreshSource(DataSource):
     name = "results_refresh"
 
@@ -239,7 +252,13 @@ class ResultsRefreshSource(DataSource):
             if _used(conn) >= MONTHLY_CAP:
                 return done, f"IndianAPI monthly cap {MONTHLY_CAP} reached"
             if not _ia_eligible(conn, sym):
-                save(sym, qend, "not_covered", "not covered by IndianAPI", 0)
+                got = _from_nse_filing(conn, sym, qend)
+                last_try = tries + 1 >= len(CATCHUP_AFTER_DAYS)
+                save(sym, qend, "refreshed" if got else ("not_covered" if last_try else "pending"),
+                     "from the NSE filing (not covered by IndianAPI)" if got else "not covered by IndianAPI; no NSE filing read", 1)
+                if got:
+                    done += 1
+                    built.append(sym)
                 continue
             note = None
             try:
