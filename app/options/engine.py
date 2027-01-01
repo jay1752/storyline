@@ -88,7 +88,8 @@ class Params:
     expiry_kind: str = "weekly"      # weekly | monthly (stocks have monthly only)
     entry_dte: int = 7
     entry_last: int = 0              # 0 = enter only on the first session with entry_dte or fewer days left. Otherwise the entry window runs down
-                                     # to this many days left, and the trade is entered on the first session in it whose conditions pass
+                                     # to this many days left, and any session in it whose conditions pass is an entry day (one trade an expiry;
+                                     # the back-test gives each expiry the average over its entry days)
     exit_dte: int = 0                # 0 holds to expiry
     short_delta: float = 0.16
     wing_delta: float = 0.05
@@ -515,40 +516,69 @@ def backtest(p: Params) -> dict:
     if p.prem_min:
         gate &= t.prem_now * (lot or 1) >= p.prem_min
     t["taken"] = gate.fillna(False)
-    if p.entry_last:                                         # an entry window: per expiry, the first session whose conditions pass
-        t = t.sort_values(["expiry", "entry"]).reset_index(drop=True)
-        taken = t[t.taken].drop_duplicates("expiry").reset_index(drop=True)
-        t = t.drop_duplicates("expiry").reset_index(drop=True)        # the tables without conditions use the window's first session
-        t["taken"] = t.expiry.isin(taken.expiry)
+    by_day = None
+    if p.entry_last:                                         # an entry window: any session in it whose conditions pass is an entry day. One
+        t = t.sort_values(["expiry", "entry"]).reset_index(drop=True)      # trade an expiry, so each entry day weighs 1 / the expiry's entry days
+        t["w"] = 1 / t.groupby("expiry").entry.transform("count")
+        taken = t[t.taken].reset_index(drop=True)
+        taken["w"] = 1 / taken.groupby("expiry").entry.transform("count")
+        taken["late"] = taken.groupby("expiry").cumcount()
+        by_day = []
+        for name, lo, hi in (("First day the checks passed", 0, 0), ("1 to 2 entry days later", 1, 2), ("3 to 5 later", 3, 5), ("6 to 8 later", 6, 8), ("9 or more later", 9, 999)):
+            g = taken[(taken.late >= lo) & (taken.late <= hi)]
+            if len(g):
+                by_day.append(dict(name=name, n=len(g), win=100 * (g.pnl > 0).mean(), avg=g.pnl.mean(), avg_rs=g.pnl.mean() * (lot or 1), worst_rs=g.pnl.min() * (lot or 1)))
+        n_all = t.expiry.nunique()
     else:
         taken = t[t.taken].reset_index(drop=True)
-    return dict(params=p, lot=lot, n_all=len(t), taken=taken, all=t, stats=stats(taken, lot), all_stats=stats(t, lot),
+        n_all = len(t)
+    return dict(params=p, lot=lot, n_all=n_all, taken=taken, all=t, stats=stats(taken, lot), all_stats=stats(t, lot), by_day=by_day,
                 by_vix=by_edges(t, "vix", [0, 12, 14, 16, 20, 30, 100], lot), by_ivr=by_edges(t.assign(r=t.iv_rank * 100), "r", [0, 20, 40, 60, 80, 100.01], lot),
                 by_cond=[dict(key=k, name=CONDS[k][0], what=CONDS[k][3], rows=two_bands(t, k, lot)) for k in CHOICE],
                 by_year=by_year(taken, lot), sessions=sessions)
+
+
+def _w(t: pd.DataFrame) -> pd.Series:
+    """Each row's weight: 1, or with an entry window 1 / the expiry's entry days, so every expiry counts as one trade."""
+    return t.w if "w" in t else pd.Series(1.0, index=t.index)
+
+
+def _per(t: pd.DataFrame) -> pd.Series:
+    """One result a trade, in order: with an entry window, the expiry's average over its entry days."""
+    return (t.w * t.pnl).groupby(t.expiry, sort=False).sum() if "w" in t else t.pnl
+
+
+def _agg(g: pd.DataFrame, lot) -> dict:
+    w = _w(g)
+    tot = float((w * g.pnl).sum())
+    return dict(n=int(round(w.sum())) or 1, win=100 * float(w[g.pnl > 0].sum() / w.sum()), avg=tot / float(w.sum()), total_rs=tot * (lot or 1))
 
 
 def stats(t: pd.DataFrame, lot) -> dict | None:
     if t.empty:
         return None
     lot = lot or 1
-    eq = t.pnl.cumsum()
+    w = _w(t)
+    W, wp = float(w.sum()), w * t.pnl
+    eq = _per(t).cumsum()
     dd = float((eq - eq.cummax().clip(lower=0)).min())
-    wins, losses = t.pnl[t.pnl > 0], t.pnl[t.pnl <= 0]
+    up = t.pnl > 0
+    gw, gl, total = float(wp[up].sum()), float(wp[~up].sum()), float(wp.sum())
     ml = t.max_loss.dropna()
-    return dict(n=len(t), win=100 * len(wins) / len(t), avg=t.pnl.mean(), total=t.pnl.sum(), worst=t.pnl.min(), best=t.pnl.max(), dd=dd,
-                avg_win=wins.mean() if len(wins) else 0.0, avg_loss=losses.mean() if len(losses) else 0.0,
-                pf=(wins.sum() / -losses.sum()) if len(losses) and losses.sum() < 0 else None, days=t.days.mean(), premium=t.premium.mean(),
-                max_loss=ml.mean() if len(ml) == len(t) else None, total_rs=t.pnl.sum() * lot, worst_rs=t.pnl.min() * lot, dd_rs=dd * lot,
-                avg_rs=t.pnl.mean() * lot, why=t.why.value_counts().to_dict(),
-                per_year_rs=t.pnl.sum() * lot / max((t.exit.max() - t.entry.min()).days / 365, 0.25))
+    why = {k: int(round(v)) for k, v in w.groupby(t.why).sum().sort_values(ascending=False).items() if round(v)}
+    return dict(n=int(round(W)), entries=len(t), win=100 * float(w[up].sum()) / W, avg=total / W, total=total, worst=t.pnl.min(), best=t.pnl.max(), dd=dd,
+                avg_win=gw / float(w[up].sum()) if up.any() else 0.0, avg_loss=gl / float(w[~up].sum()) if (~up).any() else 0.0,
+                pf=(gw / -gl) if gl < 0 else None, days=float((w * t.days).sum()) / W, premium=float((w * t.premium).sum()) / W,
+                max_loss=float((w * t.max_loss).sum()) / W if len(ml) == len(t) else None, total_rs=total * lot, worst_rs=t.pnl.min() * lot, dd_rs=dd * lot,
+                avg_rs=total / W * lot, why=why,
+                per_year_rs=total * lot / max((t.exit.max() - t.entry.min()).days / 365, 0.25))
 
 
 def by_edges(t: pd.DataFrame, col: str, edges, lot) -> list[dict]:
     out = []
     cut = pd.cut(t[col], edges, right=False)
     for b, g in t.groupby(cut, observed=True):
-        out.append(dict(lo=b.left, hi=b.right, n=len(g), win=100 * (g.pnl > 0).mean(), avg=g.pnl.mean(), total_rs=g.pnl.sum() * (lot or 1)))
+        out.append(dict(lo=b.left, hi=b.right, **_agg(g, lot)))
     return out
 
 
@@ -557,20 +587,20 @@ def two_bands(t: pd.DataFrame, key: str, lot) -> list[dict]:
     out = []
     for name, g in [(n, t[(col >= lo) & (col < hi)]) for n, lo, hi in reversed(bands(key))]:
         if len(g):
-            out.append(dict(band=name, n=len(g), win=100 * (g.pnl > 0).mean(), avg=g.pnl.mean(), total_rs=g.pnl.sum() * (lot or 1)))
+            out.append(dict(band=name, **_agg(g, lot)))
     return out
 
 
 def by_year(t: pd.DataFrame, lot) -> list[dict]:
-    return [dict(year=int(y), n=len(g), win=100 * (g.pnl > 0).mean(), avg=g.pnl.mean(), total_rs=g.pnl.sum() * (lot or 1), worst_rs=g.pnl.min() * (lot or 1))
-            for y, g in t.groupby(t.entry.dt.year)]
+    return [dict(year=int(y), **_agg(g, lot), worst_rs=g.pnl.min() * (lot or 1)) for y, g in t.groupby(t.entry.dt.year)]
 
 
 def equity_svg(t: pd.DataFrame, lot, w=720, h=180) -> str:
     """The running total in rupees a lot, as a small server-drawn line."""
-    if len(t) < 2:
+    per = _per(t)
+    if len(per) < 2:
         return ""
-    y = (t.pnl.cumsum() * (lot or 1)).to_numpy()
+    y = (per.cumsum() * (lot or 1)).to_numpy()
     y = np.concatenate([[0.0], y])
     lo, hi = min(y.min(), 0), max(y.max(), 0)
     span = (hi - lo) or 1

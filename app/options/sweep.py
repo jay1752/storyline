@@ -90,8 +90,9 @@ def run(symbol: str) -> dict:
             ex = g[side]
             for dte, sd, wd in itertools.product(entries, shorts, wings):
                 # last: the entry window's last day for this entry setting (0 = none). With one, every session of the window is a candidate
-                # (engine.paths) and two sets of rows are written: entry on the window's first session only (entry_last 0), and entry on the
-                # first session of the window whose VIX and IV-rank conditions pass (entry_last = last).
+                # (engine.paths) and two sets of rows are written: entry on the window's first session only (entry_last 0), and entry on any
+                # session of the window whose VIX and IV-rank conditions pass (entry_last = last): one trade an expiry, its result the average
+                # over that expiry's entry days.
                 last = g.get("last", {}).get(kind, {}).get(dte, 0)
                 p = Params(symbol=symbol, strategy=strat, expiry_kind=kind, entry_dte=dte, entry_last=last, short_delta=sd, wing_delta=wd).clean()
                 cand, lot, sessions = engine.paths(p, memo)
@@ -108,8 +109,6 @@ def run(symbol: str) -> dict:
                     yr = entry.astype("datetime64[Y]")
                     masks = []
                     for (v0, v1), (r0, r1) in itertools.product(g["vix"], g["ivr"]):
-                        if win and not (v0 or v1 or r0 > 0 or r1 < 100):
-                            continue                                 # no conditions: the window's first session, already in the other set
                         m = np.ones(len(found), dtype=bool)
                         if v0:
                             m &= vix >= v0
@@ -138,10 +137,18 @@ def run(symbol: str) -> dict:
                             m = m & have
                             if not m.any():
                                 continue
-                            if win:                                  # candidates run expiry by expiry, in date order: keep each expiry's first
+                            if win:                                  # any entry day: each expiry is one trade, the average over its entry days
                                 idx = np.flatnonzero(m)
-                                m = idx[np.unique(exp[idx], return_index=True)[1]]
-                            s = _measure(pnl[m], entry[m], exit_[m], yr[m], mid, lot_)
+                                _, i0, inv, cnt = np.unique(exp[idx], return_index=True, return_inverse=True, return_counts=True)
+                                pi = pnl[idx]
+                                s = _measure(np.bincount(inv, weights=pi) / cnt, entry[idx][i0], exit_[idx][i0], yr[idx][i0], mid, lot_)
+                                wv = pi / cnt[inv]
+                                gl = wv[wv <= 0].sum()
+                                s[1] = round(100 * float((np.bincount(inv, weights=(pi > 0).astype(float)) / cnt).mean()), 1)
+                                s[6] = round(float(pi.min()) * lot_)
+                                s[8] = round(float(wv[wv > 0].sum() / -gl), 2) if gl < 0 else None
+                            else:
+                                s = _measure(pnl[m], entry[m], exit_[m], yr[m], mid, lot_)
                             ok = int(s[0] >= MIN_N[kind] and s[2] > 0 and s[9] > 0 and s[10] > 0)
                             rows.append([strat, kind, dte, win, xd, sd, wd, stop, target, *gate, *s, ok])
     df = pd.DataFrame(rows, columns=COLS)

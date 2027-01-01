@@ -227,31 +227,30 @@ def check_entry(p: Params) -> dict:
     win = bool(p.entry_last)
     earlier = _earlier_pass(p, e, today) if win and not first_day else None
     closed = win and dte < p.entry_last
-    out["first_day"] = (not closed and earlier is None) if win else first_day
+    out["first_day"] = (not closed) if win else first_day
     out["window"] = dict(first=p.entry_dte, last=p.entry_last, until=e - pd.Timedelta(days=p.entry_last), closed=closed, earlier=earlier) if win else None
     span = f"{p.entry_dte} to {p.entry_last} days left"
     if closed:
         out.update(verdict="LATE", tone="wait", reason=f"The entry window for the {e:%d %b} expiry ({span}) has closed: {dte} days are left. "
                                                        f"The back-test took no trade this late.")
     elif failed:
-        more = (f" The window stays open until {out['window']['until']:%a %d %b}: the rule enters on the first session in it when every condition passes."
+        more = (f" The window stays open until {out['window']['until']:%a %d %b}: any session in it on which every condition passes is an entry day."
                 if win and dte > p.entry_last else "")
         out.update(verdict="NO ENTRY", tone="no", reason="Fails: " + "; ".join(f"{g['name']} is {g['value']} (rule: {g['rule']})" for g in failed) + "." + more)
-    elif win and earlier is not None:
-        out.update(verdict="LATE", tone="wait", reason=f"The conditions already passed on {earlier:%a %d %b}, inside the entry window ({span}) for the {e:%d %b} "
-                                                       f"expiry. The back-test entered then, so an entry now is not the trade that was tested.")
     elif weekend:
         out.update(verdict="MARKET CLOSED", tone="wait", reason="The rule's conditions hold on the last prices, but the market is closed today. Check again when it opens.")
     elif out["stale"]:
         out.update(verdict="REFRESH", tone="wait", reason=f"The conditions hold, but the chain was saved {out['age_text']}. Refresh before acting on these prices.")
-    elif win and earlier is None:
-        out.update(verdict="ENTER", tone="yes", reason=f"Every condition passes and today is the first session inside the entry window ({span}) for the "
-                                                      f"{e:%d %b} expiry on which they do. This is the session the back-test entered on (at the close).")
+    elif win:
+        out.update(verdict="ENTER", tone="yes", reason=f"Every condition passes and {dte} days are left to the {e:%d %b} expiry, inside the entry window ({span}). "
+                                                      f"The back-test counts an entry on any such session (at the close), one trade an expiry." +
+                                                      (f" The conditions first passed on {earlier:%a %d %b}; the back-test's “By entry day” table shows how later entries did."
+                                                       if earlier is not None else ""))
     elif first_day:
         out.update(verdict="ENTER", tone="yes", reason=f"Today is the first session with {p.entry_dte} or fewer days to the {e:%d %b} expiry, which is when the back-test entered (at the close).")
     else:
-        out.update(verdict="LATE", tone="wait", reason=f"The window for the {e:%d %b} expiry opened before today ({dte} days are left). The back-test entered on the "
-                                                       f"first day of the window, so an entry now is not the trade that was tested.")
+        out.update(verdict="LATE", tone="wait", reason=f"The window for the {e:%d %b} expiry opened before today ({dte} days are left). This rule has no entry window, so the "
+                                                       f"back-test entered on the first day only and an entry now is not the trade that was tested.")
     return out
 
 
@@ -327,7 +326,7 @@ def record(p: Params) -> dict | None:
             yrs = r["by_year"]
             last = r["taken"].tail(5)
             _record_memo[key] = dict(
-                n=s["n"], n_all=r["n_all"], win=s["win"], avg_rs=s["avg_rs"], total_rs=s["total_rs"], per_year_rs=s["per_year_rs"], worst_rs=s["worst_rs"],
+                n=s["n"], entries=s["entries"], by_day=r.get("by_day"), n_all=r["n_all"], win=s["win"], avg_rs=s["avg_rs"], total_rs=s["total_rs"], per_year_rs=s["per_year_rs"], worst_rs=s["worst_rs"],
                 dd_rs=s["dd_rs"], avg_win_rs=s["avg_win"] * lot, avg_loss_rs=s["avg_loss"] * lot, pf=s["pf"], days=s["days"], why=s["why"],
                 yrs_pos=sum(1 for y in yrs if y["total_rs"] > 0), yrs=len(yrs), since=r["sessions"][0], thin=s["n"] < 30,
                 last=[dict(entry=t.entry, pnl_rs=t.pnl * lot, why=t.why) for t in last.itertuples()],
@@ -341,7 +340,7 @@ def criteria(p: Params, chk: dict) -> list[dict]:
     dte = chk.get("dte")
     w = chk.get("window")
     if p.entry_last:
-        rule = f"the first session with {p.entry_dte} to {p.entry_last} days to expiry on which every condition passes" + (f"; leave at {p.exit_dte}" if p.exit_dte else "")
+        rule = f"any session with {p.entry_dte} to {p.entry_last} days to expiry on which every condition passes" + (f"; leave at {p.exit_dte}" if p.exit_dte else "")
         if dte is None:
             out.append(dict(name="Entry window", rule=rule, now="no expiry is inside the window yet", ok=False))
         else:
@@ -349,10 +348,10 @@ def criteria(p: Params, chk: dict) -> list[dict]:
             if w and w["closed"]:
                 now += ": the window has closed"
             elif w and w["earlier"] is not None:
-                now += f": the conditions already passed on {w['earlier']:%d %b}"
+                now += f": inside the window, open until {w['until']:%a %d %b} (the conditions first passed on {w['earlier']:%d %b})"
             elif w:
                 now += f": inside the window, open until {w['until']:%a %d %b}"
-            out.append(dict(name="Entry window", rule=rule, now=now, ok=bool(w) and not w["closed"] and w["earlier"] is None))
+            out.append(dict(name="Entry window", rule=rule, now=now, ok=bool(w) and not w["closed"]))
     elif dte is not None:
         first = chk.get("first_day")
         out.append(dict(name="Entry day", rule=f"the first session with {p.entry_dte} or fewer days to expiry" + (f"; leave at {p.exit_dte}" if p.exit_dte else ""),
@@ -368,7 +367,7 @@ def criteria(p: Params, chk: dict) -> list[dict]:
 
 CAPITAL = 500000            # what the user set aside for options (5 Dec 2026); the cards show a loss as a share of it
 CALLS = {"ENTER": ("ENTER TODAY", "Every check passes. This is the day the tested rule enters."),
-         "LATE": ("TOO LATE", "The tested rule entered on an earlier day. Wait for the next expiry."),
+         "LATE": ("TOO LATE", "This rule enters on one day only, and that day has passed. Wait for the next expiry."),
          "WAIT": ("WAIT", "No expiry is inside this rule's entry days yet."),
          "NO ENTRY": ("NOT TODAY", "A condition of the rule fails right now."),
          "REFRESH": ("REFRESH PRICES", "The checks pass, but the prices are old."),
@@ -431,6 +430,10 @@ def _zones(legs: list[dict], f: float) -> str | None:
 def plain(p: Params, chk: dict, rec: dict | None) -> dict:
     """The card in plain words: the call, what to do, when it wins, the most it makes and loses, and what the past says."""
     call, why = CALLS.get(chk["verdict"], (chk["verdict"], ""))
+    w = chk.get("window")
+    if chk["verdict"] == "ENTER" and w:
+        why = (f"Every check passes and the entry days are open until {w['until']:%d %b}. Any such day counts as an entry in the past results." +
+               (f" The checks first passed on {w['earlier']:%d %b}; entering later has paid a little less in the past." if w.get("earlier") is not None else ""))
     out = dict(call=call, why=why, steps=[], wins_if=None, gain=None, loss=None, loss_note=None, past=None, past_tone="", past_tag=None)
     lot = chk.get("lot")
     if chk.get("legs"):
@@ -453,7 +456,8 @@ def plain(p: Params, chk: dict, rec: dict | None) -> dict:
     if rec and rec.get("n"):
         n = rec["n"]
         wins = round(n * rec["win"] / 100)
-        out["past"] = [f"Tried {n} times since {rec['since']:%b %Y}: it won {wins} and lost {n - wins}.",
+        out["past"] = [f"Tried {n} times since {rec['since']:%b %Y}: it won {wins} and lost {n - wins}." +
+                       (f" Each try is one expiry, averaged over its entry days ({rec['entries']} in all)." if rec.get("entries", n) > n else ""),
                        f"A win made {_inr(rec['avg_win_rs'])} on average; a loss cost {_inr(-rec['avg_loss_rs'])}.",
                        f"After all wins and losses it {'made' if rec['avg_rs'] > 0 else 'lost'} {_inr(abs(rec['avg_rs']))} a trade, about {_inr(abs(rec['per_year_rs']))} a year.",
                        f"The worst single trade lost {_inr(-rec['worst_rs'])}; the worst losing stretch was {_inr(-rec['dd_rs'])}.",
