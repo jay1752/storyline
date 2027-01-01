@@ -297,8 +297,9 @@ def _trade(i: dict, ent: list[int], ext: list[int], lo=None, hi=None) -> list[fl
     return out
 
 
-def _cards(D: dict[str, dict], h: pd.DataFrame, bench: pd.Series) -> dict:
-    pool = [D[n] for n in POOL if n in D and D[n].get("_i") and "o" in D[n]["_i"]]
+def _cards(D: dict[str, dict], h: pd.DataFrame, bench: pd.Series, pool_names: list[str] | None = None) -> dict:
+    pool_names = pool_names or POOL
+    pool = [D[n] for n in pool_names if n in D and D[n].get("_i") and "o" in D[n]["_i"]]
     if len(pool) < 8:
         return {}
     ups = [r for d in pool for r in d["_i"]["ups"]]
@@ -346,7 +347,7 @@ def _cards(D: dict[str, dict], h: pd.DataFrame, bench: pd.Series) -> dict:
     rule = dict(n1=len(t1), avg1=round(float(np.mean(t1)), 1) if t1 else None, n2=len(t2), avg2=round(float(np.mean(t2)), 1) if t2 else None,
                 win=_pct(sum(x > 0 for x in t1 + t2), len(t1 + t2)))
 
-    names = [n for n in POOL if n in h.columns]
+    names = [n for n in pool_names if n in h.columns]
     r63 = (h[names] / h[names].shift(63) - 1).sub(bench / bench.shift(63) - 1, axis=0).dropna(how="all")
     wk = r63.iloc[::5]
     rk = wk.rank(axis=1, ascending=False)

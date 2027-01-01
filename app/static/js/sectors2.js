@@ -4,6 +4,7 @@
   if (!root || root.dataset.bound) return;
   root.dataset.bound = "1";
   var panel = document.getElementById("admin-tab");
+  var TAB = root.dataset.tab || "/admin/tab/sectors2", DETAIL = root.dataset.detail || "/admin/sectors2/";
 
   function mark(key) {
     root.querySelectorAll("[data-s2-open].on").forEach(function (x) { x.classList.remove("on"); });
@@ -15,7 +16,7 @@
     if (!box) return;
     mark(key);
     box.innerHTML = '<p class="section-note">Loading…</p>';
-    htmx.ajax("GET", "/admin/sectors2/" + encodeURIComponent(key), { target: "#s2-detail", swap: "innerHTML" }).then(function () {
+    htmx.ajax("GET", DETAIL + encodeURIComponent(key), { target: "#s2-detail", swap: "innerHTML" }).then(function () {
       bindSort(box);
       box.scrollIntoView({ behavior: "smooth", block: "start" });
     });
@@ -51,7 +52,7 @@
     if (go) {
       e.preventDefault();
       panel.innerHTML = '<p class="section-note">Loading…</p>';
-      htmx.ajax("GET", "/admin/tab/sectors2?" + go.dataset.s2Go, { target: "#admin-tab", swap: "innerHTML" });
+      htmx.ajax("GET", TAB + "?" + go.dataset.s2Go, { target: "#admin-tab", swap: "innerHTML" });
       return;
     }
     if (e.target.closest("[data-s2-close]")) { document.getElementById("s2-detail").innerHTML = ""; mark(null); return; }

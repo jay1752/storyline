@@ -16,3 +16,16 @@ class FuturesTrackerSource(DataSource):
     def ingest_prices(self, conn, limit=None, symbol=None, progress=None) -> int:
         """Bring the tracker up to date. `limit` is how many recent sessions to hold (Run ingestion with a limit of 120 backfills a longer history)."""
         return pull.run(progress=progress, sessions=limit or pull.DEFAULT_SESSIONS)
+
+
+class UsSectorSource(DataSource):
+    """The US sector tab's daily step: sector fund history, the S&P 500 list, then the runs, triggers and back-test cards."""
+    name = "us_sector"
+
+    def ingest_quarterly(self, conn, limit=None, symbol=None, progress=None) -> int:
+        raise NotImplementedError("us_sector keeps daily sector-fund closes only; there is nothing quarterly to ingest.")
+
+    def ingest_prices(self, conn, limit=None, symbol=None, progress=None) -> int:
+        from app.futures import store, us_sector
+        with store.connect() as fconn:
+            return us_sector.refresh(fconn, progress=progress)

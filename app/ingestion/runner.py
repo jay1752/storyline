@@ -92,6 +92,9 @@ if _futures.enabled():   # local-only: the futures tracker's daily pull (app/fut
     from app.futures.source import FuturesTrackerSource
 
     SOURCES["futures_tracker"] = FuturesTrackerSource()
+    from app.futures.source import UsSectorSource
+
+    SOURCES["us_sector"] = UsSectorSource()
 
 TARGETS = ["universe", "quarterly", "prices", "institutional", "macro"]
 

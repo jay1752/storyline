@@ -61,6 +61,25 @@ def tab_sectors2(request: Request, grid: str = "industry", speed: str = "fut", v
     return templates.TemplateResponse("_admin_tab_sectors2.html", {"request": request, "v": v})
 
 
+@router.get("/admin/tab/sectors_us", response_class=HTMLResponse)
+def tab_sectors_us(request: Request, speed: str = "fut"):
+    """US sector rotation: sector funds against SPY, S&P 500 members, the same back-tests (app/futures/us_sector.py)."""
+    from app.futures import us_sector
+    with store.connect() as conn:
+        v = us_sector.page(conn, speed)
+    return templates.TemplateResponse("_admin_tab_sectors_us.html", {"request": request, "v": v})
+
+
+@router.get("/admin/sectors_us/{key}", response_class=HTMLResponse)
+def sector_us_detail(request: Request, key: str):
+    from app.futures import us_sector
+    with store.connect() as conn:
+        d = us_sector.detail(conn, key)
+    if not d:
+        raise HTTPException(status_code=404, detail="No such sector")
+    return templates.TemplateResponse("_sector_us_detail.html", {"request": request, "d": d})
+
+
 @router.get("/admin/sectors2/{key}", response_class=HTMLResponse)
 def sector2_detail(request: Request, key: str):
     with store.connect() as conn:

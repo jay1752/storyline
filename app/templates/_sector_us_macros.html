@@ -1,0 +1,28 @@
+{# Shared by the US sector tab and its drill-down. #}
+{% macro sg(x, d=1, unit='') -%}{% if x is none or x is undefined %}—{% else %}{{ ('%+.' ~ d ~ 'f')|format(x) }}{{ unit }}{% endif %}{%- endmacro %}
+{% macro n0(x) -%}{% if x is none or x is undefined %}—{% else %}{{ '{:,.0f}'.format(x) }}{% endif %}{%- endmacro %}
+{% set PN = {'leading': 'Leading', 'starting': 'Starting', 'falling': 'Falling', 'turning': 'Turning'} %}
+{% macro ph(run) -%}{% if run %}<span class="s2-ph p-{{ run.phase }}">{{ PN[run.phase] }}</span>{% if run.fading %}<span class="s2-ph p-fade" title="5% or more off its peak; at 8% the run counts as over">fading</span>{% endif %}{% else %}<span class="fut-mut">—</span>{% endif %}{%- endmacro %}
+{% macro trig(t) -%}{% if t %}{{ t.label|replace(' against the market', '') }}{% if t.thin %} <span class="s2-chip thin" title="Fewer than 25 cases">thin</span>{% endif %}<span class="sec-sub">{{ t.h1 }}% / {{ t.h2 }}% against {{ t.base }}%</span>{% else %}<span class="s2-chip">none held</span>{% endif %}{%- endmacro %}
+{% macro num(x, cls='') -%}<td class="r {{ x|ftone if x is not none and x is defined }} {{ cls }}" data-v="{{ x if x is not none and x is defined else -999 }}">{{ sg(x, 1, '%') }}</td>{%- endmacro %}
+{% macro stock_head(extra) -%}
+<th data-k="name">Stock</th>{{ extra|safe }}
+<th data-k="n" title="The stock's own trend (50 and 200-day averages, 1-month return against its sector) beside its sector's phase">Strength flag</th>
+<th class="r" data-k="n">1 month</th><th class="r" data-k="n">3 months</th><th class="r" data-k="n">1 year</th>
+<th class="r" data-k="n" title="The stock's 1-month return less its sector fund's">vs sector, 1m</th>
+<th class="r" data-k="n">vs 50-day</th><th class="r" data-k="n">vs 100-day</th><th class="r" data-k="n">vs 200-day</th>
+<th class="r" data-k="n" title="From its highest close of the past year">Off high</th>
+<th class="r" data-k="n" title="Price to earnings, with its 3-year low and high">P/E</th>
+<th class="r" data-k="n" title="Return on capital employed: latest against the average of the last three financial years">ROCE</th>
+<th class="r" data-k="n" title="Sales growth on the same quarter a year before: latest quarter against the average of the four quarters before it">Sales growth</th>
+{%- endmacro %}
+{% macro stock_cells(r) -%}{% set f = r.f %}
+<td data-v="{{ r.read.rank }}"><span class="s2-flag {{ r.read.tone }}">{{ r.read.text }}</span></td>
+{{ num(f.m1) }}{{ num(f.m3) }}{{ num(f.y1) }}
+<td class="r {{ r.vs_sec|ftone if r.vs_sec is not none }}" data-v="{{ r.vs_sec if r.vs_sec is not none else -999 }}">{{ sg(r.vs_sec, 1) }}</td>
+{{ num(f.d50) }}{{ num(f.d100) }}{{ num(f.d200) }}
+<td class="r" data-v="{{ f.off_hi if f.off_hi is defined else 0 }}">{{ sg(f.off_hi, 1, '%') }}</td>
+<td class="r" data-v="{{ f.pe or -1 }}">{% if f.pe %}{{ '%.1f'|format(f.pe) }}{% if f.pe_low and f.pe_high %}<span class="sec-sub">{{ '%.0f'|format(f.pe_low) }} to {{ '%.0f'|format(f.pe_high) }}</span>{% endif %}{% else %}—{% endif %}</td>
+<td class="r" data-v="{{ f.roce if f.roce is defined and f.roce is not none else -999 }}">{% if f.roce is defined and f.roce is not none %}<b class="{{ (f.roce - f.roce_avg)|ftone if f.roce_avg is defined }}">{{ '%.0f'|format(f.roce) }}%</b>{% else %}—{% endif %}{% if f.roce_avg is defined %}<span class="sec-sub">avg {{ '%.0f'|format(f.roce_avg) }}% · {{ f.roce_n }} yrs</span>{% endif %}</td>
+<td class="r" data-v="{{ f.sales_q if f.sales_q is defined else -999 }}">{% if f.sales_q is defined %}<b class="{{ (f.sales_q - f.sales_avg)|ftone if f.sales_avg is not none }}">{{ sg(f.sales_q, 0, '%') }}</b>{% if f.sales_avg is not none %}<span class="sec-sub">avg {{ sg(f.sales_avg, 0, '%') }}</span>{% endif %}{% else %}—{% endif %}</td>
+{%- endmacro %}

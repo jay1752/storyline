@@ -72,6 +72,13 @@ if _futures.enabled():   # local-only job: NSE's files for the futures tracker l
     }
 
 
+if _futures.enabled():   # local-only job: after the US end-of-day prices (05:30 IST), so stock breadth and the sector funds are of the same session
+    JOBS["us_sector_daily"] = {
+        "label": "US sector rotation", "source": "us_sector", "hm": 6 * 60 + 30, "days": (1, 2, 3, 4, 5), "catch_up": True,
+        "desc": "Local only. Sector fund and SPY history from Yahoo, the S&P 500 member list once a week, then the US sector runs, triggers and back-test cards. Runs on the next start if this Mac was asleep.",
+    }
+
+
 def hm_text(hm: int) -> str:
     return f"{hm // 60:02d}:{hm % 60:02d}"
 
@@ -319,7 +326,7 @@ def _tick_prices() -> None:
     from app.ingestion.runner import enqueue_ingestion
 
     now = datetime.now(IST)
-    for key in ("daily_prices_in", "daily_prices_us", "daily_prices_us_held", "results_calendar", "results_refresh", "futures_daily"):
+    for key in ("daily_prices_in", "daily_prices_us", "daily_prices_us_held", "results_calendar", "results_refresh", "futures_daily", "us_sector_daily"):
         if key not in JOBS:   # futures_daily exists only on a machine that enabled the futures tracker
             continue
         cfg = job_config(key)
