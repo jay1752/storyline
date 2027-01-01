@@ -7,7 +7,12 @@ is within LOOKBACK_DAYS. Per stock: one /historical_stats call, then the loader 
 quarter (--period): the quarter's P&L, its shareholding and, for a March quarter, that fiscal year's annual row. Nothing older is touched.
 The row becomes 'refreshed' once the quarter is stored with source indianapi; until then the stock page says the results are filed and the data
 is awaited. A quarter whose net profit disagrees with the filing already stored (another basis) is left as filed and noted.
-The stock's analytics metrics (stock_metrics) are rebuilt after each new quarter so screens and the stock page show it."""
+The stock's analytics metrics (stock_metrics) are rebuilt after each new quarter so screens and the stock page show it.
+
+Catch-up pass (added 2027-01-01): the calendar is filled from NSE only (BSE refuses our requests), so a BSE-only company never gets a result
+date and was never refreshed. Once the filing deadline for a quarter has passed (45 days after the quarter ends, 60 for March), every Indian
+stock that still lacks that quarter and is not waiting on a calendar date is pulled the same way: same source, same one-quarter rule. It is
+tried CATCHUP_AFTER_DAYS after the deadline (results_catchup keeps the tries), largest companies first, at most CATCHUP_PER_RUN a day."""
 import importlib.util
 import json
 import os
@@ -24,6 +29,11 @@ LOOKBACK_DAYS = 25
 CHECK_AFTER_DAYS = [6, 9, 13, 18, 24]  # the n-th check happens this many days after the results date or later
 MAX_TRIES = len(CHECK_AFTER_DAYS)
 MONTHLY_CAP = int(os.environ.get("INDIANAPI_MONTHLY_CAP", "1000000000"))  # no self-imposed cap (removed 2026-11-25); set INDIANAPI_MONTHLY_CAP to limit again. IndianAPI's own limits (429/402) still stop a run.
+CATCHUP_AFTER_DAYS = [3, 10, 24]  # the n-th catch-up try happens this many days after the filing deadline or later
+CATCHUP_PER_RUN = int(os.environ.get("RESULTS_CATCHUP_PER_RUN", "400"))  # IndianAPI calls a day spent on the catch-up pass
+CATCHUP_MAX_AGE_DAYS = 400  # a stock whose latest quarter is older than this has stopped reporting: not chased
+CATCHUP_SQL = """CREATE TABLE IF NOT EXISTS results_catchup (symbol TEXT NOT NULL, qend TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+    last_try TEXT, status TEXT NOT NULL DEFAULT 'pending', note TEXT, PRIMARY KEY (symbol, qend))"""   # pending | refreshed | gave_up | not_covered
 IA_HOST = "https://stock.indianapi.in"
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 
@@ -33,6 +43,36 @@ def expected_quarter_end(event_date: str) -> str:
     d = date.fromisoformat(event_date)
     ends = [date(y, m, day) for y in (d.year, d.year - 1) for m, day in ((3, 31), (6, 30), (9, 30), (12, 31))]
     return max(q for q in ends if q < d).isoformat()
+
+
+def due_quarter(today: date) -> tuple[str, date] | None:
+    """The newest quarter whose filing deadline has passed, and that deadline (45 days after the quarter ends, 60 for a March quarter)."""
+    ends = [date(y, m, day) for y in (today.year, today.year - 1) for m, day in ((3, 31), (6, 30), (9, 30), (12, 31))]
+    due = [(q, q + timedelta(days=60 if q.month == 3 else 45)) for q in ends]
+    due = [(q, dl) for q, dl in due if dl <= today]
+    return (max(due)[0].isoformat(), max(due)[1]) if due else None
+
+
+def catchup_candidates(conn, today: date) -> list[tuple[str, str, int]]:
+    """(symbol, quarter end, tries so far) for Indian stocks that lack the due quarter and have no calendar date still being worked on."""
+    dq = due_quarter(today)
+    if not dq:
+        return []
+    qend, deadline = dq
+    conn.execute(CATCHUP_SQL)
+    rows = conn.execute(
+        """SELECT s.symbol, COALESCE(k.tries, 0) tries FROM stocks s
+           JOIN (SELECT symbol, MAX(period_end_date) latest FROM quarterly_data WHERE source != 'mock' GROUP BY symbol) q ON q.symbol = s.symbol
+           LEFT JOIN stock_metrics m ON m.symbol = s.symbol
+           LEFT JOIN results_catchup k ON k.symbol = s.symbol AND k.qend = ?
+           WHERE s.market = 'IN' AND q.latest < ? AND q.latest >= ? AND COALESCE(k.status, 'pending') = 'pending' AND COALESCE(k.tries, 0) < ?
+             AND NOT EXISTS (SELECT 1 FROM results_calendar c WHERE c.symbol = s.symbol AND c.status = 'upcoming' AND c.tries < ?
+                             AND c.event_date > ? AND c.event_date >= ?)
+           ORDER BY COALESCE(m.mcap, 0) DESC""",
+        (qend, qend, (today - timedelta(days=CATCHUP_MAX_AGE_DAYS)).isoformat(), len(CATCHUP_AFTER_DAYS), MAX_TRIES,
+         qend, (today - timedelta(days=LOOKBACK_DAYS)).isoformat())).fetchall()
+    waited = (today - deadline).days
+    return [(r["symbol"], qend, r["tries"]) for r in rows if waited >= CATCHUP_AFTER_DAYS[r["tries"]]]
 
 
 def _fetcher():
@@ -175,8 +215,73 @@ class ResultsRefreshSource(DataSource):
                     notes.append(f"{sym} metrics: {type(e).__name__}")
             if progress:
                 progress(done)
+        if not ia_stopped and not symbol:
+            n, why = self._catch_up(conn, fetcher, client, today, limit, progress, done)
+            done += n
+            if why:
+                notes.append(why)
         if ia_stopped:
             notes.append(ia_stopped)
         if notes:
             print("results_refresh:", "; ".join(notes))
         return done
+
+    def _catch_up(self, conn, fetcher, client, today: date, limit, progress, done_before: int = 0) -> tuple[int, str | None]:
+        """The catch-up pass (module docstring). Returns (quarters stored, why it stopped early or None)."""
+        stamp = lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        save = lambda sym, qend, status, note, bump: (conn.execute(
+            "INSERT INTO results_catchup (symbol, qend, tries, last_try, status, note) VALUES (?,?,?,?,?,?) ON CONFLICT(symbol, qend) DO UPDATE SET "
+            "tries = tries + ?, last_try = excluded.last_try, status = excluded.status, note = excluded.note", (sym, qend, bump, stamp(), status, note, bump)), conn.commit())
+        done, calls, net_fails, built = 0, 0, 0, []
+        for sym, qend, tries in catchup_candidates(conn, today)[: limit or None]:
+            if calls >= CATCHUP_PER_RUN:
+                break
+            if _used(conn) >= MONTHLY_CAP:
+                return done, f"IndianAPI monthly cap {MONTHLY_CAP} reached"
+            if not _ia_eligible(conn, sym):
+                save(sym, qend, "not_covered", "not covered by IndianAPI", 0)
+                continue
+            note = None
+            try:
+                p = fetcher._path("historical_stats", sym.split(":")[-1])
+                if p.exists() and datetime.now().timestamp() - p.stat().st_mtime < 20 * 3600:
+                    body, err = json.loads(p.read_text()), None
+                else:
+                    body, err = client.get("historical_stats", {"stock_name": sym.split(":")[-1], "stats": "all"})
+                    if err and err.startswith("net:"):   # never reached IndianAPI: no call spent, no try used
+                        net_fails += 1
+                        if net_fails >= 5:
+                            return done, "IndianAPI unreachable (5 network errors in a row)"
+                        continue
+                    net_fails = 0
+                    calls += 1
+                    _bump(conn)
+                    if isinstance(body, dict) and "error" not in body and body:
+                        p.write_text(json.dumps(body))
+                if isinstance(body, dict) and "error" not in body and body:
+                    try:
+                        _run_scripts(sym, qend)
+                    except Exception as e:  # noqa: BLE001 - one stock's load or apply failing must not stop the pass
+                        note = f"apply failed: {str(e)[:120]}"
+                else:
+                    note = f"indianapi: {err or 'no data'}"
+            except Exception as e:  # noqa: BLE001 - budget (401/402/403/429, breaker) stops IndianAPI for this run
+                return done, f"IndianAPI stopped: {str(e)[:80]}"
+            got = _quarter_source(conn, sym, qend) == "indianapi"
+            last_try = tries + 1 >= len(CATCHUP_AFTER_DAYS)
+            save(sym, qend, "refreshed" if got else ("gave_up" if last_try else "pending"), None if got else (note or "quarter not at IndianAPI"), 1)
+            if got:
+                done += 1
+                built.append(sym)
+                if progress:
+                    progress(done_before + done)
+        try:  # the Analytics screens and the stock page read stock_metrics
+            from app import discovery
+            if len(built) > 40:
+                discovery.build_metrics()
+            else:
+                for sym in built:
+                    discovery.build_metrics(only=sym)
+        except Exception as e:  # noqa: BLE001 - the daily metrics rebuild will catch up
+            return done, f"metrics rebuild: {type(e).__name__}"
+        return done, None

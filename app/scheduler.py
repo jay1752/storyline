@@ -56,6 +56,10 @@ JOBS = {
         "label": "Post-results data refresh", "source": "results_refresh", "hm": 21 * 60 + 30, "days": ALL_DAYS,
         "desc": "For every company whose result date has passed: pulls the new quarter from IndianAPI, the only source, and writes only that quarter (plus its shareholding and, for March, that year's annual row), never older data. IndianAPI lags the filing, so each stock is checked on a spaced schedule (day 6, 9, 13, 18, 24), largest companies first, within the monthly call cap, then its analytics are refreshed.",
     },
+    "us_results": {
+        "label": "US new quarters (SEC)", "source": "us_results", "hm": 6 * 60 + 30, "days": ALL_DAYS,
+        "desc": "For every US stock whose next quarter should be out: reads the company's SEC filings and adds only the quarters newer than the latest one held, never rewriting older data. Tracked stocks first; a stock with nothing new is looked at again after 1 to 3 days (30 for dormant ones). After the US prices job.",
+    },
     "insights": {
         "label": "Daily stock analysis", "source": "insights", "hm": 8 * 60 + 30, "days": ALL_DAYS,
         "desc": "Each user's per-stock story and flags (users with tracked stocks, a usable AI model, and automatic analysis on). Which stocks run follows each user's Investment rules: platform default, own setting, per-stock switch.",
@@ -343,7 +347,7 @@ def _tick_prices() -> None:
     from app.ingestion.runner import enqueue_ingestion
 
     now = datetime.now(IST)
-    for key in ("daily_prices_in", "daily_prices_us", "daily_prices_us_held", "results_calendar", "results_refresh"):
+    for key in ("daily_prices_in", "daily_prices_us", "daily_prices_us_held", "results_calendar", "results_refresh", "us_results"):
         if not _due(key, now):
             continue
         cfg = job_config(key)

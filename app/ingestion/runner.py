@@ -57,6 +57,7 @@ from app.ingestion.results_calendar_source import ResultsCalendarSource
 from app.ingestion.results_refresh_source import ResultsRefreshSource
 from app.ingestion.sec_edgar_source import SecEdgarSource
 from app.ingestion.tiingo_source import TiingoSource
+from app.ingestion.us_results_source import UsResultsSource
 from app.ingestion.worldbank_source import WorldBankSource
 from app.ingestion.yfinance_source import YFinanceSource
 
@@ -83,6 +84,7 @@ SOURCES = {
     "fx_usd_inr": FxSource(),
     "results_calendar": ResultsCalendarSource(),
     "results_refresh": ResultsRefreshSource(),
+    "us_results": UsResultsSource(),
     "fred": FredSource(),
 }
 
