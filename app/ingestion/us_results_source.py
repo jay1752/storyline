@@ -90,6 +90,7 @@ class UsResultsSource(DataSource):
     def ingest_prices(self, conn, limit: Optional[int] = None, symbol: Optional[str] = None, progress: Optional[Callable[[int], None]] = None) -> int:
         from app.db import get_users_conn
 
+        conn.execute("PRAGMA busy_timeout = 900000")  # a long run beside other writers (a metrics rebuild holds the file for minutes on a small server)
         sec = SecEdgarSource()
         headers = sec._headers()  # raises NotConfiguredError when SEC_EDGAR_USER_AGENT is not set
         try:

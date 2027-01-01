@@ -30,6 +30,7 @@ CHECK_AFTER_DAYS = [6, 9, 13, 18, 24]  # the n-th check happens this many days a
 MAX_TRIES = len(CHECK_AFTER_DAYS)
 MONTHLY_CAP = int(os.environ.get("INDIANAPI_MONTHLY_CAP", "1000000000"))  # no self-imposed cap (removed 2026-11-25); set INDIANAPI_MONTHLY_CAP to limit again. IndianAPI's own limits (429/402) still stop a run.
 CATCHUP_AFTER_DAYS = [3, 10, 24]  # the n-th catch-up try happens this many days after the filing deadline or later
+CATCHUP_GAP_DAYS = 6  # and at least this long after the previous try (a late start must not spend all tries in one week)
 CATCHUP_PER_RUN = int(os.environ.get("RESULTS_CATCHUP_PER_RUN", "400"))  # IndianAPI calls a day spent on the catch-up pass
 CATCHUP_MAX_AGE_DAYS = 400  # a stock whose latest quarter is older than this has stopped reporting: not chased
 CATCHUP_SQL = """CREATE TABLE IF NOT EXISTS results_catchup (symbol TEXT NOT NULL, qend TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
@@ -61,7 +62,7 @@ def catchup_candidates(conn, today: date) -> list[tuple[str, str, int]]:
     qend, deadline = dq
     conn.execute(CATCHUP_SQL)
     rows = conn.execute(
-        """SELECT s.symbol, COALESCE(k.tries, 0) tries FROM stocks s
+        """SELECT s.symbol, COALESCE(k.tries, 0) tries, k.last_try FROM stocks s
            JOIN (SELECT symbol, MAX(period_end_date) latest FROM quarterly_data WHERE source != 'mock' GROUP BY symbol) q ON q.symbol = s.symbol
            LEFT JOIN stock_metrics m ON m.symbol = s.symbol
            LEFT JOIN results_catchup k ON k.symbol = s.symbol AND k.qend = ?
@@ -72,7 +73,8 @@ def catchup_candidates(conn, today: date) -> list[tuple[str, str, int]]:
         (qend, qend, (today - timedelta(days=CATCHUP_MAX_AGE_DAYS)).isoformat(), len(CATCHUP_AFTER_DAYS), MAX_TRIES,
          qend, (today - timedelta(days=LOOKBACK_DAYS)).isoformat())).fetchall()
     waited = (today - deadline).days
-    return [(r["symbol"], qend, r["tries"]) for r in rows if waited >= CATCHUP_AFTER_DAYS[r["tries"]]]
+    rested = lambda lt: not lt or (today - date.fromisoformat(lt[:10])).days >= CATCHUP_GAP_DAYS
+    return [(r["symbol"], qend, r["tries"]) for r in rows if waited >= CATCHUP_AFTER_DAYS[r["tries"]] and rested(r["last_try"])]
 
 
 def _fetcher():
@@ -160,6 +162,7 @@ class ResultsRefreshSource(DataSource):
 
     def ingest_prices(self, conn, limit: Optional[int] = None, symbol: Optional[str] = None, progress: Optional[Callable[[int], None]] = None) -> int:
         today = date.today()
+        conn.execute("PRAGMA busy_timeout = 900000")  # beside other writers (the US job, a metrics rebuild) on a small server
         rows = conn.execute(
             """SELECT c.symbol, c.event_date, c.tries FROM results_calendar c LEFT JOIN stock_metrics s ON s.symbol = c.symbol
                WHERE c.status = 'upcoming' AND c.event_date <= ? AND c.event_date >= ? AND c.tries < ? ORDER BY COALESCE(s.mcap, 0) DESC""",
