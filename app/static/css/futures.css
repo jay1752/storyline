@@ -488,3 +488,44 @@ tr.fut-sum td { border-top: 2px solid var(--border-strong); }
 @media (max-width: 1100px) { .s2-pfl { overflow-x: auto; } .s2-pfr { min-width: 66rem; } }
 .s2-more .s2-pfs > summary.s2-pfr { display: grid; padding: 0.55rem 0.8rem; font-weight: 400; font-size: 0.84rem; gap: 0.2rem 0.8rem; align-items: center; justify-content: normal; }
 .s2-more .s2-pfs > summary.s2-pfr::before { content: none; }
+
+/* Futures tracker list: the sector column, the single count, the closed open-positions line */
+.fut-c-sec { min-width: 9.5rem; }
+.fut-c-sec > * { display: block; margin-bottom: 0.2rem; }
+.fut-c-sec .fut-secn { font-weight: 600; color: var(--ink); text-decoration: none; }
+.fut-c-sec .fut-secn:hover { text-decoration: underline; }
+.fut-c-sec .badge { display: inline-block; width: fit-content; }
+.fut-count { display: inline-flex; align-items: baseline; gap: 0.4rem; font-size: 0.9rem; }
+.fut-count i { font-style: normal; color: var(--muted); }
+details.fut-posd > summary { cursor: pointer; padding: 0.7rem 1rem; list-style: none; }
+details.fut-posd > summary i { font-style: normal; color: var(--muted); margin: 0 0.4rem; }
+details.fut-posd > summary { display: flex; justify-content: flex-start; align-items: baseline; gap: 0.5rem; }
+
+/* Futures tracker cards that open their day-by-day record */
+.fut-tile.fut-click { cursor: pointer; transition: border-color 0.12s; }
+.fut-tile.fut-click:hover, .fut-tile.fut-click:focus-visible { border-color: var(--c-acc, var(--structure)); outline: none; }
+.fut-tile.fut-click.on { border-color: var(--c-acc, var(--structure)); box-shadow: inset 0 0 0 1px var(--c-acc, var(--structure)); }
+.fut-tile.fut-click .kpi-label::after { content: " ›"; opacity: 0.6; }
+#fut-kpi-detail:not(:empty) { margin: 0.7rem 0 0.2rem; }
+.fut-daily .fut-chead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
+.fut-daily .fut-chead .section-title { margin-right: auto; }
+.fut-daily .fut-dnote { padding: 0 1rem; }
+.fut-daily .fut-dwrap { max-height: 28rem; overflow: auto; }
+.fut-daily table.fut-dtab thead th { position: sticky; top: 0; background: var(--card); white-space: nowrap; }
+.fut-daily table.fut-dtab td { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Sector rotation as pages: the market switch, the page row, the "worth a look" line, the way back */
+.s2-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin: 0.2rem 0 0.9rem; border-bottom: 1px solid var(--border); padding-bottom: 0.6rem; }
+.s2-pages { display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.s2-pages a { padding: 0.45rem 0.9rem; border-radius: var(--r-md); color: var(--muted); font-weight: 600; font-size: 0.9rem; text-decoration: none; }
+.s2-pages a:hover { color: var(--ink); background: var(--paper-sunken); }
+.s2-pages a.on { color: var(--ink); background: var(--paper-sunken); box-shadow: inset 0 -2px 0 var(--c-acc, var(--structure)); }
+.s2-pages a.s2-here { cursor: default; }
+.s2-back { margin: 0 0 0.6rem; font-size: 0.85rem; }
+.s2-alerts { padding: 0.85rem 1.15rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.s2-al { display: flex; flex-direction: column; gap: 0.35rem; }
+.s2-al > a, .s2-al > span { text-decoration: none; color: var(--ink); font-size: 0.86rem; }
+.s2-al > a:hover b { text-decoration: underline; }
+.s2-chip.pos { background: color-mix(in srgb, var(--c-up) 20%, transparent); color: var(--c-up); }
+.s2-chip.neg { background: color-mix(in srgb, var(--c-down) 20%, transparent); color: var(--c-down); }
+.s2-al.s2-al2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr)); gap: 0.35rem 1.5rem; }

@@ -1,0 +1,22 @@
+{# The day-by-day record behind one card above the Futures tracker list; loaded into #fut-kpi-detail when a card is clicked. #}
+<div class="card fut-daily">
+  <div class="fut-chead">
+    <h3 class="section-title">{{ v.title }}, day by day</h3>
+    <nav class="fut-seg fut-dn" aria-label="How many sessions">
+      {% for k, label in v.sizes %}<a href="#" hx-get="/admin/futures-card/{{ v.key }}?n={{ k }}" hx-target="#fut-kpi-detail" hx-swap="innerHTML" class="{{ 'on' if v.n == k }}">{{ label }}</a>{% endfor %}
+    </nav>
+    <button type="button" class="btn btn-sm" onclick="document.getElementById('fut-kpi-detail').innerHTML=''; document.querySelectorAll('.fut-tile.on').forEach(function(x){x.classList.remove('on')})">Close</button>
+  </div>
+  <p class="section-note fut-dnote">{{ v.note }} {{ v.rows|length }} days shown, newest first.</p>
+  {% if v.rows %}
+  <div class="table-wrap fut-dwrap">
+    <table class="data fut-dtab">
+      <thead><tr>{% for c in v.cols %}<th class="{{ 'r' if not loop.first }}">{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for r in v.rows %}<tr>{% for text, tone in r %}<td class="{{ 'r' if not loop.first }} {{ tone }}">{{ text }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p class="stub">No daily history is stored for this card yet.</p>{% endif %}
+</div>

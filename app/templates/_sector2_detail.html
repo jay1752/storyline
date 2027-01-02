@@ -11,9 +11,9 @@
 <div class="fut-card sec-dcard s2-drill" id="s2-d-{{ r.key }}">
   <div class="s2-dtop">
     <div class="fut-seg s2-jump" aria-label="Layers">
-      <a href="#" data-s2-jump="s2-l1">1 The run</a><a href="#" data-s2-jump="s2-l2">2 The money</a><a href="#" data-s2-jump="s2-l3">3 Its history</a><a href="#" data-s2-jump="s2-l4">4 The stocks</a>
+      <a href="#" data-s2-jump="s2-l1">1 The run</a><a href="#" data-s2-jump="s2-l2">2 The money</a>{% if d.val2 %}<a href="#" data-s2-jump="s2-lv">3 Valuation</a>{% endif %}<a href="#" data-s2-jump="s2-l3">{{ 4 if d.val2 else 3 }} Its history</a><a href="#" data-s2-jump="s2-l4">{{ 5 if d.val2 else 4 }} The stocks</a>
     </div>
-    <button type="button" class="btn btn-ghost btn-sm" data-s2-close>Close</button>
+    <button type="button" class="btn btn-ghost btn-sm" data-s2-close>← Back</button>
   </div>
 
   <div class="s2-hero">
@@ -94,8 +94,42 @@
   </div>
 
   {# ------------------------------------------------------------------ 3 its history #}
+  {% if d.val2 %}{% set V = d.val2 %}
+  {# ------------------------------------------------------------------ 3 valuation #}
+  <div class="s2-layer" id="s2-lv">
+    <div class="s2-lno"><span class="s2-k">3</span><b>Valuation</b><span class="fut-mut">Is the rise earnings or a higher P/E, and where the P/E sits against the sector's own past. For the longer, investing view: it said nothing about the next few weeks.</span></div>
+    <div class="s2-lbody">
+      {% if V.split %}{% set x = V.split %}
+      <div class="s2-tiles three">
+        <div class="s2-tile"><span class="kpi-label">Price in this run</span><b class="{{ x.price|ftone }}">{{ sg(x.price, 1, '%') }}</b><span class="s2-s">{{ V.index }} since {{ d.day(x.since) }}</span></div>
+        <div class="s2-tile"><span class="kpi-label">From earnings</span><b class="{{ x.eps|ftone }}">{{ sg(x.eps, 1, '%') }}</b><span class="s2-s">the index's trailing earnings</span></div>
+        <div class="s2-tile"><span class="kpi-label">From a higher P/E</span><b class="{{ 'neg' if x.pe > 0 and x.led == 'rerating' else '' }}">{{ sg(x.pe, 1, '%') }}</b><span class="s2-s">P/E {{ '%.1f'|format(x.pe_from) }} → {{ '%.1f'|format(x.pe_to) }}</span></div>
+      </div>
+      <p class="s2-p"><b>{{ 'This run is carried by earnings.' if x.led == 'earnings' else 'This run is carried by a higher P/E, not by earnings.' }}</b>
+        <span class="fut-mut">Price = earnings × P/E, so the two parts multiply to the price change.</span></p>
+      {% endif %}
+      <div class="table-wrap fut-listwrap">
+        <table class="data s2-rows">
+          <thead><tr><th>Against its own</th><th class="r">P/E low</th><th class="r">Median</th><th class="r">High</th><th class="r" title="Share of days in the window with a P/E at or below today's">Today, P/E {{ '%.1f'|format(V.pe) }}, is higher than</th><th class="r" title="The index's trailing earnings, growth a year">Earnings a year</th><th class="r">Price a year</th></tr></thead>
+          <tbody>
+          {% for w in V.rows %}
+            <tr><td><b>{{ w.y }} year{{ 's' if w.y > 1 }}</b></td>
+            {% if w.short %}<td colspan="6" class="fut-mut">P/E history starts {{ V.first|fshort }}: too short for this window</td>
+            {% else %}<td class="r">{{ '%.1f'|format(w.lo) }}</td><td class="r">{{ '%.1f'|format(w.med) }}</td><td class="r">{{ '%.1f'|format(w.hi) }}</td>
+              <td class="r b {{ 'neg' if w.pct >= 80 else 'pos' if w.pct <= 30 else '' }}">{{ w.pct }}% of days</td>
+              <td class="r {{ w.eps_g|ftone }}">{{ sg(w.eps_g, 1, '%') }}</td><td class="r {{ w.price_g|ftone }}">{{ sg(w.price_g, 1, '%') }}</td>{% endif %}</tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="fut-fn" style="padding:0">{{ V.index }}, NSE's trailing P/E to {{ V.date|fshort }}. Earnings are what that P/E implies (close ÷ P/E), so a one-off loss at one large company or a change of index members moves them; there is no forward P/E here.
+        One study on 11 sectors from 2014 (155 runs, from the day each first stood 10% ahead of the market): runs carried by earnings were a median 9 points ahead of the market two years later, runs carried by a higher P/E 1 point behind; with the P/E also in the top fifth of its 3 years, 9 points behind. The direction held before and after 2020, on few cases. Context, not a trigger.</p>
+    </div>
+  </div>
+  {% endif %}
+
   <div class="s2-layer" id="s2-l3">
-    <div class="s2-lno"><span class="s2-k">3</span><b>Its history</b><span class="fut-mut">Back-tests on {{ b.source if b.source and not b.own else 'this sector' }} alone{% if typ.first %}, from {{ typ.first[:4] }}{% endif %}. Recomputed {{ d.bt.computed }}.</span></div>
+    <div class="s2-lno"><span class="s2-k">{{ 4 if d.val2 else 3 }}</span><b>Its history</b><span class="fut-mut">Back-tests on {{ b.source if b.source and not b.own else 'this sector' }} alone{% if typ.first %}, from {{ typ.first[:4] }}{% endif %}. Recomputed {{ d.bt.computed }}.</span></div>
     <div class="s2-lbody">
       {% if typ %}
       <div class="s2-tiles three">
@@ -138,7 +172,7 @@
 
   {# ------------------------------------------------------------------ 4 the stocks #}
   <div class="s2-layer" id="s2-l4">
-    <div class="s2-lno"><span class="s2-k">4</span><b>The stocks</b><span class="fut-mut">Who is carrying the sector. A stock in F&amp;O opens in the Futures tracker.</span></div>
+    <div class="s2-lno"><span class="s2-k">{{ 5 if d.val2 else 4 }}</span><b>The stocks</b><span class="fut-mut">Who is carrying the sector. A stock in F&amp;O opens in the Futures tracker.</span></div>
     <div class="s2-lbody">
       <div class="sec-contrib">
         {% for k, lab in [('w1', 'last week'), ('m1', 'last month'), ('m3', 'last 3 months')] %}{% set c = r.contrib[k] %}

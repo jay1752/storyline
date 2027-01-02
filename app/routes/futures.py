@@ -47,27 +47,40 @@ def _back(symbol: str, tab: str = "plan", anchor: str = "") -> RedirectResponse:
 
 # ------------------------------------------------------------------------------------------------------------------------ pages
 @router.get("/admin/tab/futures", response_class=HTMLResponse)
-def tab(request: Request, scope: str = "buy", q: str = Query("", max_length=40), sort: str = "score5"):
+def tab(request: Request, scope: str = "all", q: str = Query("", max_length=40), sort: str = "score5"):
     with store.connect() as conn:
         v = views.list_page(conn, scope, q, sort)
     return templates.TemplateResponse("_admin_tab_futures.html", {"request": request, "v": v})
 
 
-@router.get("/admin/tab/sectors2", response_class=HTMLResponse)
-def tab_sectors2(request: Request, grid: str = "industry", speed: str = "fut", view: str = "simple", cols: str = "price"):
-    """Sector rotation: where each sector is in its run, the money behind it and the back-tests (app/futures/sector2_views.py, sector_bt.py)."""
+@router.get("/admin/futures-card/{key}", response_class=HTMLResponse)
+def card_daily(request: Request, key: str, n: int = 30):
+    """The daily record behind one card above the Futures tracker list (views.overview_daily)."""
     with store.connect() as conn:
-        v = sector2_views.page(conn, grid, speed, view, cols, getattr(request.state, "user_id", None))
-    return templates.TemplateResponse("_admin_tab_sectors2.html", {"request": request, "v": v})
+        v = views.overview_daily(conn, key, n)
+    if not v:
+        raise HTTPException(404, "No such card")
+    return templates.TemplateResponse("_futures_card_daily.html", {"request": request, "v": v})
+
+
+@router.get("/admin/tab/sectors2", response_class=HTMLResponse)
+def tab_sectors2(request: Request, mkt: str = "in", page: str = "today", key: str = Query("", max_length=80), back: str = "today",
+                 grid: str = "industry", speed: str = "fut", cols: str = "price"):
+    """Sector rotation, India and US behind one switch, as pages: Today, one sector, My portfolio, Compare, History
+    (app/futures/sector2_views.py, us_sector.py, sector_bt.py)."""
+    with store.connect() as conn:
+        if mkt == "us":
+            from app.futures import us_sector
+            v = us_sector.page(conn, speed, page, key, back)
+            return templates.TemplateResponse("_admin_tab_sectors_us.html", {"request": request, "v": v, "d": v.get("d")})
+        v = sector2_views.page(conn, grid, speed, "simple", cols, getattr(request.state, "user_id", None), page, key, back)
+    return templates.TemplateResponse("_admin_tab_sectors2.html", {"request": request, "v": v, "d": v.get("d")})
 
 
 @router.get("/admin/tab/sectors_us", response_class=HTMLResponse)
 def tab_sectors_us(request: Request, speed: str = "fut"):
-    """US sector rotation: sector funds against SPY, S&P 500 members, the same back-tests (app/futures/us_sector.py)."""
-    from app.futures import us_sector
-    with store.connect() as conn:
-        v = us_sector.page(conn, speed)
-    return templates.TemplateResponse("_admin_tab_sectors_us.html", {"request": request, "v": v})
+    """The old address of the US tab: the US side of Sector rotation."""
+    return tab_sectors2(request, mkt="us", page="today", key="", back="today", grid="industry", speed=speed, cols="price")
 
 
 @router.get("/admin/sectors_us/{key}", response_class=HTMLResponse)

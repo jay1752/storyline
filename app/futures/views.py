@@ -142,6 +142,90 @@ def overview(conn, tracked_symbols: list[str], plans: dict) -> dict:
     return cards
 
 
+DAILY = {"nifty": "Nifty 50 against its 200-day average", "vix": "India VIX", "yields": "US bond yields", "crude": "Crude oil",
+         "flows": "FII and DII cash buying", "positions": "FII futures positions"}
+
+
+def overview_daily(conn, key: str, n: int = 30) -> dict | None:
+    """The day-by-day record behind one of the cards above the list, newest first. Each cell is (text, tone); tone is 'pos', 'neg' or ''."""
+    if key not in DAILY:
+        return None
+    n = n if n in (30, 90, 250, 1000) else 30
+    sess = derive.sessions(conn)
+    last = sess[-1] if sess else "9999"
+    tone = lambda x, flip=False: "" if x is None or x == 0 else ("pos" if (x > 0) != flip else "neg")  # noqa: E731
+    num = lambda x, nd=2: "—" if x is None else f"{x:,.{nd}f}"  # noqa: E731
+    sgn = lambda x, nd=2, unit="": "—" if x is None else f"{x:+,.{nd}f}{unit}"  # noqa: E731
+    rows, cols, note = [], [], ""
+    if key == "nifty":
+        nd = derive.nifty_daily(conn, last)
+        cols, note = ["Date", "Close", "Day", "200-day average", "Above or below it"], "NSE closes for the sessions the tracker holds, Yahoo before that. Half size applies while the weekly close is below the 200-day average."
+        closes = [c for _, c in nd]
+        for i in range(len(nd) - 1, max(len(nd) - 1 - n, 0), -1):
+            d, c = nd[i]
+            chg = pct(c, closes[i - 1]) if i else None
+            dma = sum(closes[i - 199:i + 1]) / 200 if i >= 199 else None
+            rel = pct(c, dma) if dma else None
+            rows.append([(d_label(d), ""), (num(c), ""), (sgn(chg, 2, "%"), tone(chg)), (num(dma, 0), ""), (sgn(rel, 1, "%"), tone(rel))])
+    elif key == "vix":
+        cols, note = ["Date", "India VIX", "Day", "10 sessions", "Nifty on the day"], "A rising VIX is shown in red: bigger expected swings, so stops are hit more easily."
+        h = [dict(r) for r in conn.execute("SELECT date, vix, nifty FROM mkt_hist WHERE date <= ? AND vix IS NOT NULL ORDER BY date", (last,))]
+        for i in range(len(h) - 1, max(len(h) - 1 - n, 0), -1):
+            r, p1, p10 = h[i], h[i - 1] if i else None, h[i - 10] if i >= 10 else None
+            c1, c10 = (r["vix"] - p1["vix"]) if p1 else None, (r["vix"] - p10["vix"]) if p10 else None
+            nc = pct(r["nifty"], p1["nifty"]) if p1 and r["nifty"] and p1["nifty"] else None
+            rows.append([(d_label(r["date"]), ""), (num(r["vix"]), ""), (sgn(c1), tone(c1, True)), (sgn(c10), tone(c10, True)), (sgn(nc, 2, "%"), tone(nc))])
+    elif key in ("yields", "crude"):
+        a, b = ("us10y", "us5y") if key == "yields" else ("brent", "wti")
+        S = {k: {r["date"]: r["close"] for r in conn.execute("SELECT date, close FROM world_day WHERE name = ? ORDER BY date", (k,))} for k in (a, b)}
+        dates = sorted(set(S[a]) | set(S[b]))
+        if key == "yields":
+            cols, note = ["Date", "10-year", "Day", "10 sessions", "5-year", "Day"], "US Treasury yields in percent, Yahoo Finance daily closes; changes in basis points (100 bp is 1 percentage point). Rising yields are shown in red: they pull foreign money out of markets like India."
+        else:
+            cols, note = ["Date", "Brent", "Day", "10 sessions", "WTI", "Day"], "Dollars a barrel, Yahoo Finance daily closes. Dearer crude is shown in red: it raises India's import bill and weakens the rupee."
+        def chg(k, i, back):
+            v, w = S[k].get(dates[i]), S[k].get(dates[i - back]) if i >= back else None
+            if v is None or w is None:
+                return None
+            return (v - w) * 100 if key == "yields" else (v / w - 1) * 100 if w else None
+        u, ndp = (" bp", 0) if key == "yields" else ("%", 1)
+        pre, suf = ("", "%") if key == "yields" else ("$", "")
+        val = lambda v: "—" if v is None else f"{pre}{v:,.2f}{suf}"  # noqa: E731
+        for i in range(len(dates) - 1, max(len(dates) - 1 - n, 0), -1):
+            a1, a10, b1 = chg(a, i, 1), chg(a, i, 10), chg(b, i, 1)
+            rows.append([(d_label(dates[i]), ""), (val(S[a].get(dates[i])), ""), (sgn(a1, ndp, u), tone(a1, True)), (sgn(a10, ndp, u), tone(a10, True)), (val(S[b].get(dates[i])), ""), (sgn(b1, ndp, u), tone(b1, True))])
+    elif key == "flows":
+        cols = ["Date", "FII cash", "DII cash", "Both", "FII, last 10 sessions", f"FII since {d_short(derive.TRACK_FROM)}", "Nifty on the day"]
+        note = "Rupees crore, bought minus sold in the cash market (TapeTide's compilation of exchange data). The running total starts where the card's does."
+        h = [dict(r) for r in conn.execute("SELECT date, fii_cash, dii_cash, nifty FROM mkt_hist WHERE date <= ? AND fii_cash IS NOT NULL ORDER BY date", (last,))]
+        run, tot = 0.0, {}
+        for r in h:
+            if r["date"] >= derive.TRACK_FROM:
+                run += r["fii_cash"]
+                tot[r["date"]] = run
+        for i in range(len(h) - 1, max(len(h) - 1 - n, 0), -1):
+            r, p1 = h[i], h[i - 1] if i else None
+            f10 = sum(x["fii_cash"] for x in h[max(0, i - 9):i + 1]) if i >= 9 else None
+            both = r["fii_cash"] + (r["dii_cash"] or 0)
+            nc = pct(r["nifty"], p1["nifty"]) if p1 and r["nifty"] and p1["nifty"] else None
+            rows.append([(d_label(r["date"]), ""), (sgn(r["fii_cash"], 0), tone(r["fii_cash"])), (sgn(r["dii_cash"], 0), tone(r["dii_cash"])), (sgn(both, 0), tone(both)), (sgn(f10, 0), tone(f10)),
+                         (sgn(tot.get(r["date"]), 0), tone(tot.get(r["date"]))), (sgn(nc, 2, "%"), tone(nc))])
+    else:
+        cols = ["Date", "FII stock futures, net", "Day", "FII index futures, net", "Index long / short", "Stocks adding longs / covering", "Adding shorts / unwinding", "Nifty on the day"]
+        note = "NSE participant-wise open interest, in contracts (lakh = 100,000). The last two columns count F&O stocks by their day type; they exist only for the sessions the tracker has stored."
+        md = {r["date"]: dict(r) for r in conn.execute("SELECT date, fii_idx_long, fii_idx_short, fii_stk_long, fii_stk_short, lb, sc, sb, lu FROM market_day")}
+        h = [dict(r) for r in conn.execute("SELECT date, fii_stk_net, fii_idx_ls, nifty FROM mkt_hist WHERE date <= ? AND fii_stk_net IS NOT NULL ORDER BY date", (last,))]
+        for i in range(len(h) - 1, max(len(h) - 1 - n, 0), -1):
+            r, p1, m = h[i], h[i - 1] if i else None, md.get(h[i]["date"]) or {}
+            dchg = (r["fii_stk_net"] - p1["fii_stk_net"]) if p1 else None
+            idx = (m["fii_idx_long"] - m["fii_idx_short"]) if m.get("fii_idx_long") is not None and m.get("fii_idx_short") is not None else None
+            nc = pct(r["nifty"], p1["nifty"]) if p1 and r["nifty"] and p1["nifty"] else None
+            lakh = lambda x: "—" if x is None else f"{x / 100000:+,.2f} lakh"  # noqa: E731
+            rows.append([(d_label(r["date"]), ""), (lakh(r["fii_stk_net"]), tone(r["fii_stk_net"])), (lakh(dchg), tone(dchg)), (lakh(idx), tone(idx)), (num(r["fii_idx_ls"]), ""),
+                         (f"{m['lb']} / {m['sc']}" if m.get("lb") is not None else "—", ""), (f"{m['sb']} / {m['lu']}" if m.get("sb") is not None else "—", ""), (sgn(nc, 2, "%"), tone(nc))])
+    return dict(key=key, title=DAILY[key], note=note, cols=cols, rows=rows, n=n, sizes=[(30, "30 sessions"), (90, "90"), (250, "1 year"), (1000, "All")])
+
+
 def latest_runs(conn) -> dict[str, dict]:
     return {r["symbol"]: dict(r) for r in conn.execute(
         "SELECT a.* FROM agent_run a JOIN (SELECT symbol, MAX(started_at) AS m FROM agent_run GROUP BY symbol) b ON a.symbol = b.symbol AND a.started_at = b.m")}
@@ -218,7 +302,39 @@ def positions(conn, symbols: list[str], plans: dict, last: str) -> list[dict]:
     return out
 
 
-def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score5") -> dict:
+def sector_map(conn) -> dict[str, dict]:
+    """Each stock's industry, that industry's phase against the market and where the stock's flow score sits beside it (the Sector rotation tab's own reading).
+    Empty when the sector tables have not been built: the list then shows the plain sector name."""
+    try:
+        from app.futures import sector_bt, sector_calc
+        v = sector_calc.build(conn)
+        if v.get("empty"):
+            return {}
+        G = sector_bt.load(conn).get("groups") or {}
+    except Exception:  # noqa: BLE001  the list must open even if the sector engine cannot
+        return {}
+    out: dict[str, dict] = {}
+    for r in v["industries"]:
+        run = (G.get(r["key"]) or {}).get("run") or {}
+        sc, fut = r.get("score") or {}, r.get("fut") or {}
+        base = dict(key=r["key"], name=r["name"], rank=r["rank"].get("m1"), of=r.get("of"), rs=r["rs"].get("m1"), phase=run.get("phase"), fading=run.get("fading"), now=run.get("now"),
+                    days=run.get("days"), score_in=sc.get("in_"), score_out=sc.get("out"), fut_net=fut.get("net_pct"), group=None)
+        for m in r["members"]:
+            out.setdefault(m["symbol"], dict(base))
+    labels = dict(with_=("with", "With the sector", "Money in the stock and in its sector"), alone=("alone", "Standing alone", "Money in the stock, its sector is not helping: usually company news"),
+                  weak=("weak", "Weak in a weak sector", "Money leaving both the stock and its sector"))
+    for k, lab in labels.items():
+        for h in v["feed"][k]:
+            if h["symbol"] in out:
+                out[h["symbol"]]["group"] = lab
+    return out
+
+
+PHASE_ORDER = {"leading": 0, "starting": 1, "turning": 2, "falling": 3}
+
+
+def list_page(conn, scope: str = "all", q: str = "", sort: str = "score5") -> dict:
+    scope = "all"                                    # one list of every F&O stock; the plan, position and watch groups show as the badge in each row
     sess = derive.sessions(conn)
     if not sess:
         return dict(empty=True, status=status_line(conn), scope=scope, q=q, sort=sort, counts={}, groups=[])
@@ -229,9 +345,8 @@ def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score5") -> di
     bucket_of = bucketmod.classify(conn, fno)       # open / planned / watching, worked out from the fills, the analyses and the delivery rule
     plans = {s: planmod.get_plan(conn, s) for s in bucket_of}
     counts = dict(all=len(fno), **{k: sum(1 for b in bucket_of.values() if b == k) for k, _, _ in BUCKETS})
-    if scope not in ("all", *[k for k, _, _ in BUCKETS]):
-        scope = "buy"
-    pool = fno if scope == "all" else [s for s, b in bucket_of.items() if b == scope]
+    pool = list(fno)
+    sectors = sector_map(conn)
     needle = (q or "").strip().upper()
     names = derive.market_names(pool)
     held = streak.streaks(conn, last)                 # how many sessions running each stock has scored +4 or more (and +5)
@@ -260,7 +375,7 @@ def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score5") -> di
         bs = history.buy_stop(conn, s, last)             # the scan's stop for a buy at the last close and what one lot loses to it
         if bs and bs["expiry"]:
             bs["month"] = derive.MON[date.fromisoformat(bs["expiry"]).month - 1]
-        rows.append(dict(buy=bd, stop=bs,
+        rows.append(dict(buy=bd, stop=bs, sec=sectors.get(s),
 
             symbol=s, name=(t or {}).get("name") or derive.pretty_name(nm.get("name"), s), sector=nm.get("sector"), lot=lot, bucket=bucket, tracked=bool(bucket),
             close=D["c"][-1], chg=D["chg"][-1], ret=S.get("chg2w"), rel=S.get("rel_nifty"), strips=strips(D), score=S.get("score"), parts=list(S["parts"].values()) if S.get("parts") else [],
@@ -273,6 +388,9 @@ def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score5") -> di
             fresh=held.get(s), fresh_label=streak.label(held.get(s), S.get("score")),
             fresh_since=d_short((held.get(s) or {}).get("since5") or (held.get(s) or {}).get("since4")) if held.get(s) else None))
     key = {"score": lambda r: (-(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0)), "return": lambda r: -(r["ret"] if r["ret"] is not None else -999),
+           # sectors ahead of the market first, then by the sector's 1-month rank, best score first inside each sector
+           "sector": lambda r: (PHASE_ORDER.get((r["sec"] or {}).get("phase"), 9), (r["sec"] or {}).get("rank") or 999, (r["sec"] or {}).get("name") or r["sector"] or "~",
+                                -(r["score5"] if r.get("score5") is not None else -99)),
            "name": lambda r: r["symbol"], "results": lambda r: (r["results"] or "9999",),
            "score5": lambda r: (-(r["score5"] if r.get("score5") is not None else -99), -(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0)),
            "score3": lambda r: (-(r["score3"] if r.get("score3") is not None else -99), -(r["score5"] if r.get("score5") is not None else -99), -(r["rel"] or 0)),
@@ -283,17 +401,11 @@ def list_page(conn, scope: str = "buy", q: str = "", sort: str = "score5") -> di
            "buying": lambda r: (((r["buy"] or {}).get("ago") if (r["buy"] or {}).get("ago") is not None else 9), -((r["buy"] or {}).get("dlv_cr") or 0))
            }.get(sort, None) or (lambda r: (-(r["score5"] if r.get("score5") is not None else -99), -(r["score"] if r["score"] is not None else -99), -(r["rel"] or 0)))
     rows.sort(key=key)
-    if scope == "all":
-        how = ("buying with volume (heavy up days in the last 3 sessions first)" if sort == "buying"
-               else "newest at +4 or more first (day 1, then day 2, ...)" if sort == "fresh" else "5-session score" if sort == "score5" else "3-session score" if sort == "score3" else "10-session score" if sort == "score" else sort)
-        groups = [dict(key="all", title="Tracked: every F&O stock", note=f"{len(rows)} shown · sorted by {how}", rows=rows)]
-    else:
-        groups = []
-        for k, title, note in BUCKETS:
-            if scope == k:
-                groups.append(dict(key=k, title=title, note=note, rows=[r for r in rows if r["bucket"] == k]))
+    how = ("buying with volume (heavy up days in the last 3 sessions first)" if sort == "buying" else "sector phase, then the sector's 1-month rank" if sort == "sector"
+           else "newest at +4 or more first (day 1, then day 2, ...)" if sort == "fresh" else "5-session score" if sort == "score5" else "3-session score" if sort == "score3" else "10-session score" if sort == "score" else sort)
+    groups = [dict(key="all", title="Tracked: every F&O stock", note=f"{len(rows)} shown · sorted by {how}", rows=rows)]
     return dict(empty=False, status=status_line(conn), scope=scope, q=q, sort=sort, counts=counts, groups=groups,
-                held=positions(conn, [x for x, b in bucket_of.items() if b == "open"], plans, last), watch=watch_snapshot(),
+                held=[], watch=watch_snapshot(),       # the open-positions card is off the list page; positions() is kept, unused, in case it returns
                 overview=overview(conn, list(bucket_of), plans), index_names=derive.index_names(conn))
 
 

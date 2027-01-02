@@ -1,22 +1,32 @@
 {% from "_sector_us_macros.html" import sg, n0, ph, trig, stock_head, stock_cells %}
+{% from "_sector_nav.html" import nav, alerts, back %}
 {# US sector rotation: the India tab's price half for US stocks (app/futures/us_sector.py). futures.css carries the s2-* styles. #}
-<div class="fut sec s2" id="s2-root" data-tab="/admin/tab/sectors_us" data-detail="/admin/sectors_us/">
+<div class="fut sec s2" id="s2-root" data-page="{{ v.page }}" data-open="{{ v.q(page='sector', key='S2KEY', back=(v.page if v.page != 'sector' else v.back)) if v.back is defined else '' }}" data-back="{{ v.q(page=v.back) if v.back is defined else '' }}">
 <section class="section">
   <div class="section-head"><div>
-    <h2 class="section-title">US sector rotation <span class="badge accent">local only</span></h2>
+    <h2 class="section-title">Sector rotation <span class="badge accent">local only</span></h2>
     <p class="section-note">Where each US sector is in its run against the S&amp;P 500, for stock investing and trading. No futures here.</p>
   </div></div>
   {% if v.empty %}
+  {{ nav(v) }}
   <div class="fut-card"><div class="fut-cbody"><h3 class="section-title">No US sector data yet</h3><p class="section-note">Run the "US sector rotation" job from Admin &gt; Scheduled jobs, or wait for its morning run.</p></div></div>
   {% else %}
   {% set m = v.market %}{% set c = v.cards %}
   <div class="fut-status" role="status"><span class="fut-dotl live"></span>
     <span>Sector funds to <b>{{ v.last|fshort }}</b> · stock prices to {{ v.px_last|fshort }} · {{ v.n_members }} S&amp;P 500 members (list read {{ v.members_at|fshort if v.members_at else '—' }}) · runs, triggers and back-tests recomputed {{ v.bt.computed or 'not yet' }} · times are India time.</span>
   </div>
+  {{ nav(v) }}
+
+  {% if v.page == 'sector' %}
+  {{ back(v) }}
+  {% include "_sector_us_detail.html" %}
+  {% endif %}
+
+  {% if v.page == 'today' %}
   <div class="fut-filters">
     <div class="fut-seg" role="tablist" aria-label="Horizon">
-      <a href="#" class="{{ 'on' if v.speed == 'fut' }}" data-s2-go="speed=fut" title="Sectors ordered by 1-month return against the market">Trading view · 1 month</a>
-      <a href="#" class="{{ 'on' if v.speed == 'cash' }}" data-s2-go="speed=cash" title="Sectors ordered by 6-month return against the market">Investing view · 6 months</a>
+      <a href="#" class="{{ 'on' if v.speed == 'fut' }}" data-s2-go="{{ v.q(speed='fut') }}" title="Trading view: sectors ordered by 1-month return against the market">1 month</a>
+      <a href="#" class="{{ 'on' if v.speed == 'cash' }}" data-s2-go="{{ v.q(speed='cash') }}" title="Investing view: sectors ordered by 6-month return against the market">6 months</a>
     </div>
   </div>
 
@@ -34,6 +44,8 @@
       <div><span class="fut-mut">At 1-year highs / lows</span><b>{{ m.hi }} / {{ m.lo }}</b></div>
     </div>
   </div>
+
+  {{ alerts(v) }}
 
   <div class="s2-secth"><h3 class="section-title">Where each sector is in its run</h3><span class="fut-mut">Click a sector for its run, history and stocks · the number is how far it is ahead of or behind the market since the run began</span></div>
   <div class="s2-cols">
@@ -88,9 +100,9 @@
     </div>
   </div>
 
-  <div id="s2-detail" class="sec-detail" hx-swap="innerHTML"></div>
+  {% endif %}
 
-  {% if c and c.runs %}
+  {% if v.page == 'history' and c and c.runs %}
   <div class="s2-secth"><h3 class="section-title">What history says</h3><span class="fut-mut">{{ c.runs.sectors }} sector funds against SPY from {{ c.runs.first[:4] }} · a run ends when the sector falls {{ v.bt.th }}% from its peak against the market · recomputed {{ v.bt.computed }}</span></div>
   <div class="s2-bt">
     <div class="fut-card s2-btc"><span class="kpi-label">How often</span><b class="s2-big">{{ c.runs.per_sector_year }} a year</b>
@@ -139,9 +151,11 @@
   {% endif %}
 
   <div class="s2-more">
-    <span class="kpi-label">More detail, closed until opened</span>
-    {% if v.pf %}{% set pf = v.pf %}
-    <details class="fut-card s2-pf"><summary>Your US portfolio by sector <span class="fut-mut"><b class="pos">{{ '%.0f'|format(pf.ahead) }}%</b> in sectors ahead · <b class="neg">{{ '%.0f'|format(pf.behind) }}%</b> falling behind{% if pf.exits %} · <b class="s2-w hit">exit trigger fired in {{ pf.exits|length }}</b>{% endif %} · {{ pf.n_stock }} stocks, {{ pf.n - pf.n_stock }} funds · ${{ n0(pf.total) }}</span></summary>
+    {% if v.page == 'portfolio' and not v.pf %}
+    <div class="fut-card"><div class="fut-cbody"><p class="section-note">No US holdings are on file yet.</p></div></div>
+    {% endif %}
+    {% if v.page == 'portfolio' and v.pf %}{% set pf = v.pf %}
+    <details class="fut-card s2-pf" open><summary>Your US portfolio by sector <span class="fut-mut"><b class="pos">{{ '%.0f'|format(pf.ahead) }}%</b> in sectors ahead · <b class="neg">{{ '%.0f'|format(pf.behind) }}%</b> falling behind{% if pf.exits %} · <b class="s2-w hit">exit trigger fired in {{ pf.exits|length }}</b>{% endif %} · {{ pf.n_stock }} stocks, {{ pf.n - pf.n_stock }} funds · ${{ n0(pf.total) }}</span></summary>
       <div class="fut-cbody">
         <p class="fut-mut s2-sub">Largest sector: {{ pf.top.name }}, {{ '%.0f'|format(pf.top.share) }}% of your money{% if pf.top.mkt is not none %} against {{ '%.0f'|format(pf.top.mkt) }}% of the S&amp;P 500{% endif %}.
           {% if pf.exits %}<b class="s2-w hit">Exit trigger fired in {{ pf.exits|map(attribute='name')|join(', ') }}.</b>{% endif %}

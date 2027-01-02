@@ -343,7 +343,37 @@ def portfolio(conn, user_id, v: dict, G: dict, today: str) -> dict | None:
                 outside=[r["symbol"] for r in rows if not r["in500"] and not r["fund"]])
 
 
-def page(conn, grid: str = "industry", speed: str = "fut", view: str = "simple", cols: str = "price", user_id=None) -> dict:
+PAGES = [("today", "Today", "Where money is going"), ("portfolio", "My portfolio", "What you hold against the sectors"),
+         ("compare", "Compare", "Every number for every sector"), ("history", "History", "What the back-tests say")]
+
+
+def alerts(board: list[dict], today: str, days: int = 7) -> list[dict]:
+    """What is worth a look on the Today page: runs first seen in the last week, triggers that have fired, leaders that are fading."""
+    from datetime import date as _d
+    t0, out = _d.fromisoformat(today), []
+    for x in board:
+        run = x["run"]
+        if not run:
+            continue
+        up = run["dir"] == "up"
+        if run.get("seen") and (t0 - _d.fromisoformat(run["seen"])).days <= days:
+            out.append(dict(key=x["r"]["key"], name=x["short"], kind="new", tone="pos" if up else "neg",
+                            text=f"{'ahead of' if up else 'behind'} the market, first seen {_day(run['seen'], today)}"))
+        if x["w"]["tone"] == "hit":
+            out.append(dict(key=x["r"]["key"], name=x["short"], kind="hit", tone="hit", text=f"{'exit' if up else 'entry'} trigger fired: {x['w']['sub'][:1].lower()}{x['w']['sub'][1:]}" if x["w"]["sub"] else f"{'exit' if up else 'entry'} trigger fired"))
+        if run.get("fading"):
+            out.append(dict(key=x["r"]["key"], name=x["short"], kind="fade", tone="thin", text=f"{abs(run['off']):.1f}% off its peak against the market; at 8% the run counts as over"))
+    order = {"new": 0, "hit": 1, "fade": 2}
+    return sorted(out, key=lambda a: (order[a["kind"]], a["name"]))
+
+
+def page(conn, grid: str = "industry", speed: str = "fut", view: str = "simple", cols: str = "price", user_id=None, page: str = "today", key: str = "", back: str = "today") -> dict:
+    page = page if page in ("today", "portfolio", "compare", "history", "sector") else "today"
+    back = back if back in ("today", "portfolio", "compare", "history") else "today"
+    d = detail(conn, key) if page == "sector" and key else None
+    if page == "sector" and not d:
+        page = "today"
+    view = "detailed" if page == "compare" else "simple"      # Today is the simple board, Compare the full one
     v = sector_calc.build(conn)
     if v.get("empty"):
         return dict(empty=True)
@@ -365,12 +395,52 @@ def page(conn, grid: str = "industry", speed: str = "fut", view: str = "simple",
     lead = ("Money is hiding in a few sectors." if a50 is not None and a50 < 40 else "Most sectors are rising together." if a50 is not None and a50 > 60 else "Money is split between sectors.")
     headline = dict(lead=lead, ups=[x["short"] for x in ups[:3]], dns=[x["short"] for x in dns[:3]], n_up=len(ups), n_dn=len([x for x in board if x["run"] and x["run"]["dir"] == "down"]),
                     n_turn=phases[3]["n"], n_fade=len([x for x in ups if x["run"].get("fading")]))
-    q = lambda **kw: urlencode(dict(dict(grid=grid, speed=speed, view=view, cols=cols), **kw))  # noqa: E731
-    return dict(v, grid=grid, speed=speed, view=view, cols=cols, board=board, table=table, phases=phases, headline=headline, bt=bt, cards=bt.get("cards") or {},
+    q = lambda **kw: urlencode(dict(dict(mkt="in", page=page, grid=grid, speed=speed, cols=cols), **kw))  # noqa: E731
+    pf_us, fx = None, None
+    try:      # the US holdings ride along in the portfolio line (app/futures/us_sector.py); a problem there must not cost this page
+        from app.db import get_market_conn
+        from app.futures import us_sector
+        up = us_sector.page(conn)
+        pf_us = None if up.get("empty") else up.get("pf")
+        if pf_us:
+            with get_market_conn() as m:
+                row = m.execute("SELECT rate FROM fx_rates WHERE pair = 'USDINR' ORDER BY fetched_at DESC LIMIT 1").fetchone()
+            fx = row[0] if row else None
+            pf_us = dict(pf_us, fx=fx, total_inr=pf_us["total"] * fx if fx else None, px_date=up.get("px_last"))
+    except Exception:  # noqa: BLE001
+        pf_us = None
+    return dict(v, mkt="in", page=page, pages=PAGES, back=back, d=d, alerts=alerts(board, today), grid=grid, speed=speed, view=view, pf_us=pf_us, cols=cols, board=board, table=table, phases=phases, headline=headline, bt=bt, cards=bt.get("cards") or {},
                 counts={k: len(x) for k, x in sets.items()}, card_in=_card_rows(bt.get("cards") or {}, "in"), card_out=_card_rows(bt.get("cards") or {}, "out"), status=sector_views.status(conn, v), rot_d=sector_views.rotation_svg(rows, "rot_d"),
                 rot_w=sector_views.rotation_svg(rows, "rot_w"), tests=sector_views.tests(), q=q, today=today, pf=portfolio(conn, user_id, v, G, today),
                 playbook=sorted(board, key=lambda x: (0 if (x["b"].get("entry") and x["b"].get("exit")) else 1 if (x["b"].get("entry") or x["b"].get("exit")) else 2 if x["b"].get("why") != "short" else 3,
                                                       x["r"]["name"])))
+
+
+def valuation(conn, name: str | None, run: dict | None) -> dict | None:
+    """The sector index's P/E and earnings against its own 1, 3 and 5 years, and the current run split into earnings and P/E (price = earnings x P/E).
+    Earnings are the index's trailing earnings as NSE's P/E implies them (close / P/E). None where the index has under a year of P/E history."""
+    if not name:
+        return None
+    rows = [r for r in conn.execute("SELECT date, close, pe FROM index_hist WHERE name = ? AND close IS NOT NULL AND pe IS NOT NULL AND pe > 0 AND pe < 150 ORDER BY date", (name,))]
+    if len(rows) < 250:
+        return None
+    dates, close, pe = [r[0] for r in rows], [r[1] for r in rows], [r[2] for r in rows]
+    eps = [c / p for c, p in zip(close, pe)]
+    out = []
+    for y, k in ((1, 250), (3, 750), (5, 1250)):
+        if len(pe) < k:
+            out.append(dict(y=y, short=True))
+            continue
+        w = sorted(pe[-k:])
+        out.append(dict(y=y, lo=w[0], med=w[len(w) // 2], hi=w[-1], pct=round(100 * sum(1 for x in w if x <= pe[-1]) / len(w)),
+                        eps_g=((eps[-1] / eps[-k]) ** (1 / y) - 1) * 100, price_g=((close[-1] / close[-k]) ** (1 / y) - 1) * 100))
+    split = None
+    if run and run.get("dir") == "up":
+        i = next((j for j, d in enumerate(dates) if d >= run["since"]), None)
+        if i is not None and i < len(dates) - 5:
+            pc, ec, rc = (close[-1] / close[i] - 1) * 100, (eps[-1] / eps[i] - 1) * 100, (pe[-1] / pe[i] - 1) * 100
+            split = dict(since=dates[i], price=pc, eps=ec, pe=rc, pe_from=pe[i], pe_to=pe[-1], led="earnings" if ec >= rc else "rerating")
+    return dict(index=name, pe=pe[-1], date=dates[-1], first=dates[0], rows=out, split=split)
 
 
 def detail(conn, key: str) -> dict | None:
@@ -383,6 +453,7 @@ def detail(conn, key: str) -> dict | None:
     b.setdefault("name", r["name"])
     tn = tones(r)
     held = [t for t in b.get("tested") or [] if t.get("held")]
-    return dict(d, b=b, run=b.get("run"), typ=b.get("typ") or {}, tones=tn, verdict=verdict(r, b, tn), svg=run_svg(b, today), line=run_line(b, today), w=watch(b), today=today,
+    vname = b.get("source") if b.get("borrowed") else (r["name"] if r.get("kind") == "index" else None)
+    return dict(d, val2=valuation(conn, vname, b.get("run")), b=b, run=b.get("run"), typ=b.get("typ") or {}, tones=tn, verdict=verdict(r, b, tn), svg=run_svg(b, today), line=run_line(b, today), w=watch(b), today=today,
                 tested_in=[t for t in b.get("tested") or [] if t["side"] == "in"], tested_out=[t for t in b.get("tested") or [] if t["side"] == "out"], held=held,
                 bt=dict(th=bt.get("th"), bar=bt.get("bar"), computed=bt.get("computed"), asof=bt.get("asof")), day=lambda iso: _day(iso, today))

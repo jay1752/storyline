@@ -4,22 +4,19 @@
   if (!root || root.dataset.bound) return;
   root.dataset.bound = "1";
   var panel = document.getElementById("admin-tab");
-  var TAB = root.dataset.tab || "/admin/tab/sectors2", DETAIL = root.dataset.detail || "/admin/sectors2/";
+  var TAB = "/admin/tab/sectors2";      // one address for India and the US and for every page; the query says which
 
-  function mark(key) {
-    root.querySelectorAll("[data-s2-open].on").forEach(function (x) { x.classList.remove("on"); });
-    if (key) root.querySelectorAll('[data-s2-open="' + key + '"]').forEach(function (x) { x.classList.add("on"); });
+  function goTo(query) {
+    panel.innerHTML = '<p class="section-note">Loading…</p>';
+    htmx.ajax("GET", TAB + "?" + query, { target: "#admin-tab", swap: "innerHTML" }).then(function () {
+      panel.scrollIntoView({ block: "start" });
+    });
   }
 
+  // a sector opens as its own page, and remembers the page it was opened from for the way back
   function open(key) {
-    var box = document.getElementById("s2-detail");
-    if (!box) return;
-    mark(key);
-    box.innerHTML = '<p class="section-note">Loading…</p>';
-    htmx.ajax("GET", DETAIL + encodeURIComponent(key), { target: "#s2-detail", swap: "innerHTML" }).then(function () {
-      bindSort(box);
-      box.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    if (!root.dataset.open) return;
+    goTo(root.dataset.open.replace("S2KEY", encodeURIComponent(key)));
   }
 
   function bindSort(scope) {
@@ -51,11 +48,10 @@
     var go = e.target.closest("[data-s2-go]");
     if (go) {
       e.preventDefault();
-      panel.innerHTML = '<p class="section-note">Loading…</p>';
-      htmx.ajax("GET", TAB + "?" + go.dataset.s2Go, { target: "#admin-tab", swap: "innerHTML" });
+      if (!go.classList.contains("s2-here")) goTo(go.dataset.s2Go);
       return;
     }
-    if (e.target.closest("[data-s2-close]")) { document.getElementById("s2-detail").innerHTML = ""; mark(null); return; }
+    if (e.target.closest("[data-s2-close]")) { if (root.dataset.back) goTo(root.dataset.back); return; }
     var j = e.target.closest("[data-s2-jump]");
     if (j) { e.preventDefault(); var el = document.getElementById(j.dataset.s2Jump); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     if (e.target.closest("th, summary")) return;

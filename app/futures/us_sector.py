@@ -301,12 +301,22 @@ def portfolio(conn, v: dict, board: dict, G: dict) -> dict | None:
                 pl=sum(r["pl"] for r in rows if r["pl"] is not None), pl_pct=(sum(r["pl"] for r in rows if r["pl"] is not None) / cost * 100) if cost else None)
 
 
-def page(conn, speed: str = "fut") -> dict:
+PAGES = [p for p in S2.PAGES if p[0] != "compare"]      # the US table on Today already carries every column there is
+
+
+def page(conn, speed: str = "fut", page: str = "today", key: str = "", back: str = "today") -> dict:
+    from urllib.parse import urlencode
     v = build(conn)
     bt = load(conn)
+    page = page if page in ("today", "portfolio", "history", "sector") else "today"
+    back = back if back in ("today", "portfolio", "history") else "today"
     if v.get("empty") or not bt:
-        return dict(empty=True)
+        return dict(empty=True, mkt="us", page=page, pages=PAGES, q=lambda **kw: urlencode(dict(dict(mkt="us", page=page), **kw)))
     speed = "cash" if speed == "cash" else "fut"
+    d = detail(conn, key) if page == "sector" and key else None
+    if page == "sector" and not d:
+        page = "today"
+    q = lambda **kw: urlencode(dict(dict(mkt="us", page=page, speed=speed), **kw))  # noqa: E731
     G, today = bt.get("groups") or {}, v["last"]
     rows = sorted(v["rows"], key=lambda r: r["rank"]["m6" if speed == "cash" else "m1"])
     board = [_wrap(r, G, today) for r in rows]
@@ -323,7 +333,7 @@ def page(conn, speed: str = "fut") -> dict:
                     n_turn=phases[3]["n"], n_fade=len([x for x in ups if x["run"].get("fading")]))
     cards = bt.get("cards") or {}
     playbook = sorted(board, key=lambda x: (0 if (x["b"].get("entry") and x["b"].get("exit")) else 1 if (x["b"].get("entry") or x["b"].get("exit")) else 2, x["r"]["name"]))
-    return dict(market=v["market"], last=v["last"], px_last=v["px_last"], n_members=v["n_members"], speed=speed, board=board, table=table, phases=phases, headline=headline, bt=bt, cards=cards,
+    return dict(mkt="us", page=page, pages=PAGES, back=back, d=d, q=q, alerts=S2.alerts(board, today), market=v["market"], last=v["last"], px_last=v["px_last"], n_members=v["n_members"], speed=speed, board=board, table=table, phases=phases, headline=headline, bt=bt, cards=cards,
                 card_in=S2._card_rows(cards, "in"), card_out=S2._card_rows(cards, "out"), playbook=playbook, today=today,
                 pf=portfolio(conn, v, {x["r"]["name"]: x for x in board}, G), members_at=(store.get_meta(conn, "us_sector_members_at") or "")[:10])
 

@@ -1,0 +1,29 @@
+{# Sector rotation: the market switch and the page row shared by the India and US templates, and the "worth a look" line on Today. #}
+{% macro nav(v) -%}
+<div class="s2-nav">
+  <div class="fut-seg s2-mkt" role="tablist" aria-label="Market">
+    {% set keep = v.page if v.page in ('today', 'portfolio', 'history') else 'today' %}
+    <a href="#" class="{{ 'on' if v.mkt == 'in' }}" data-s2-go="mkt=in&page={{ keep }}">India</a>
+    <a href="#" class="{{ 'on' if v.mkt == 'us' }}" data-s2-go="mkt=us&page={{ keep }}">US</a>
+  </div>
+  <nav class="s2-pages" aria-label="Pages">
+    {% for key, label, note in v.pages %}<a href="#" class="{{ 'on' if v.page == key }}" title="{{ note }}" data-s2-go="{{ v.q(page=key) }}">{{ label }}</a>{% endfor %}
+    {% if v.page == 'sector' and v.d %}<a href="#" class="on s2-here" title="One sector: its run, history and stocks">{{ v.d.r.name }}</a>{% endif %}
+  </nav>
+</div>
+{%- endmacro %}
+
+{% macro alerts(v) -%}
+<div class="fut-card s2-alerts">
+  <span class="kpi-label">Worth a look now</span>
+  {% if v.alerts %}
+  <div class="s2-al">
+    {% for a in v.alerts %}<a href="#" data-s2-open="{{ a.key }}"><b>{{ a.name }}</b> <span class="s2-chip {{ a.tone }}">{{ {'new': 'new run', 'hit': 'trigger', 'fade': 'fading'}[a.kind] }}</span> <span class="fut-mut">{{ a.text }}</span></a>{% endfor %}
+  </div>
+  {% else %}<p class="fut-mut s2-none">No run was first seen in the last week, no trigger has fired and no leader is fading.</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro back(v) -%}
+<p class="s2-back"><a href="#" data-s2-go="{{ v.q(page=v.back) }}">← Back to {{ {'today': 'Today', 'portfolio': 'My portfolio', 'compare': 'Compare', 'history': 'History'}[v.back] }}</a></p>
+{%- endmacro %}
